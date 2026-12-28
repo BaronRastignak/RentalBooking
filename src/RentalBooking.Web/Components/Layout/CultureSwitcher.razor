@@ -1,3 +1,4 @@
+@* Отображает поддерживаемые языки интерфейса и сохраняет выбранную локаль. *@
 @inject NavigationManager NavigationManager
 @inject IStringLocalizer<SharedResource> Text
 
@@ -9,12 +10,15 @@
 </div>
 
 @code {
+    /// <summary>Содержит коды локалей, отображаемые в виде кнопок переключения языка.</summary>
     private static readonly (string Code, string LabelKey)[] Cultures =
     [
         ("ru-RU", "culture.russian"),
         ("en-US", "culture.english")
     ];
 
+    /// <summary>Переходит к эндпоинту смены локали, чтобы сохранить выбранный язык.</summary>
+    /// <param name="culture">Код выбранной поддерживаемой локали.</param>
     private void ChangeCulture(string culture) =>
         NavigationManager.NavigateTo($"/culture?culture={Uri.EscapeDataString(culture)}", forceLoad: true);
 }

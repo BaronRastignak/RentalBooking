@@ -2,8 +2,10 @@
 
 namespace RentalBooking.E2ETests;
 
+/// <summary>Проверяет в браузере настройку компании в деморежиме, управление залами и переключение языка.</summary>
 public sealed class OnboardingTest
 {
+    /// <summary>Создаёт демонстрационную компанию и зал, затем проверяет доступность английской локализации.</summary>
     [Fact]
     public async Task DemoUserCanOnboardManageRoomAndSwitchLanguage()
     {

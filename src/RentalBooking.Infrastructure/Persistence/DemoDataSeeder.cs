@@ -2,14 +2,20 @@ using Microsoft.EntityFrameworkCore;
 
 namespace RentalBooking.Infrastructure.Persistence;
 
+/// <summary>Создаёт воспроизводимый демонстрационный набор компаний, учётных записей, залов и расписаний.</summary>
 public static class DemoDataSeeder
 {
+    /// <summary>Содержит неизменяемые идентификаторы демонстрационных компаний и номера телефонов владельцев.</summary>
     private static readonly (string Slug, string Name, string Phone)[] DemoBusinesses =
     [
         ("demo-studio-one", "Демо-студия 1", "+70000000001"),
         ("demo-studio-two", "Демо-студия 2", "+70000000002")
     ];
 
+    /// <summary>Добавляет демонстрационные данные при включённом деморежиме, не дублируя существующие записи.</summary>
+    /// <param name="contextFactory">Фабрика короткоживущих контекстов базы данных.</param>
+    /// <param name="demoModeEnabled">Разрешены ли демонстрационные данные в этом развёртывании.</param>
+    /// <param name="cancellationToken">Токен отмены операций с базой данных.</param>
     public static async Task SeedAsync(
         IDbContextFactory<AppDbContext> contextFactory,
         bool demoModeEnabled,

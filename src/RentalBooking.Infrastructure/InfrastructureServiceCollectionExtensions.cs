@@ -8,8 +8,14 @@ using RentalBooking.Infrastructure.Persistence;
 
 namespace RentalBooking.Infrastructure;
 
+/// <summary>Регистрирует адаптеры инфраструктуры и сервисы EF Core в контейнере внедрения зависимостей.</summary>
 public static class InfrastructureServiceCollectionExtensions
 {
+    /// <summary>Добавляет адаптер хранения PostgreSQL и прикладные сервисы Core.</summary>
+    /// <param name="services">Коллекция сервисов приложения для внедрения зависимостей.</param>
+    /// <param name="configuration">Конфигурация с обязательной строкой подключения к базе данных.</param>
+    /// <returns>Та же коллекция сервисов для продолжения регистрации.</returns>
+    /// <exception cref="InvalidOperationException">Отсутствует строка подключения к базе данных.</exception>
     public static IServiceCollection AddRentalBookingInfrastructure(
         this IServiceCollection services,
         IConfiguration configuration)

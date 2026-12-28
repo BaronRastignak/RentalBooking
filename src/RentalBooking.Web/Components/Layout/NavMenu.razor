@@ -1,4 +1,5 @@
-﻿@inject AuthenticationStateProvider AuthenticationStateProvider
+﻿@* Отображает основную навигацию и ссылку входа или выхода для текущего пользователя. *@
+@inject AuthenticationStateProvider AuthenticationStateProvider
 @inject IStringLocalizer<SharedResource> Text
 
 <div class="top-row ps-3 navbar navbar-dark">
@@ -34,8 +35,10 @@
 </div>
 
 @code {
+    /// <summary>Показывает, аутентифицирован ли текущий пользователь.</summary>
     private bool _isAuthenticated;
 
+    /// <inheritdoc />
     protected override async Task OnInitializedAsync()
     {
         var state = await AuthenticationStateProvider.GetAuthenticationStateAsync();

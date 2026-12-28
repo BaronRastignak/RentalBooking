@@ -7,8 +7,12 @@ using RentalBooking.Core.Identity;
 
 namespace RentalBooking.Web.Endpoints;
 
+/// <summary>Регистрирует HTTP-эндпоинты для подтверждения телефона, проверки кода и выхода.</summary>
 public static class AuthEndpoints
 {
+    /// <summary>Регистрирует эндпоинты аутентификации, защищённые проверкой antiforgery.</summary>
+    /// <param name="endpoints"><see cref="IEndpointRouteBuilder"/>, в который добавляются эндпоинты.</param>
+    /// <returns><see cref="IEndpointRouteBuilder"/> для дальнейшей настройки эндпоинтов.</returns>
     public static IEndpointRouteBuilder MapAuthEndpoints(this IEndpointRouteBuilder endpoints)
     {
         endpoints.MapPost("/auth/challenge", async (

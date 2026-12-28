@@ -1,3 +1,4 @@
+@* Управляет залами и их недельными расписаниями в компании, выбранной маршрутом. *@
 @page "/businesses/{BusinessId:guid}/rooms"
 @attribute [Authorize]
 @inject AuthenticationStateProvider AuthenticationStateProvider
@@ -110,18 +111,33 @@
 </div>
 
 @code {
+    /// <summary>Возвращает или задаёт идентификатор компании, полученный как параметр маршрута.</summary>
     [Parameter]
     public Guid BusinessId { get; set; }
 
+    /// <summary>Хранит активные залы, доступные текущему администратору.</summary>
     private readonly List<RoomSummary> _activeRooms = [];
+    
+    /// <summary>Возвращает или задаёт контейнер данных зала, переданный отправленной формой.</summary>
     [SupplyParameterFromForm(Name = "CurrentEditor", FormName = "save-room")]
     private RoomEditor? Editor { get; set; }
+    
+    /// <summary>Возвращает текущую модель формы зала, при необходимости создавая её экземпляр по умолчанию.</summary>
     private RoomEditor CurrentEditor => Editor ??= new RoomEditor();
+    
+    /// <summary>Возвращает или задаёт компанию, отображаемую на этой странице.</summary>
     private BusinessSummary? _business;
+    
+    /// <summary>Возвращает или задаёт код ошибки проверки или авторизации, отображаемый на странице.</summary>
     private string? _error;
+    
+    /// <summary>Показывает, разрешено ли текущему пользователю управлять этой компанией.</summary>
     private bool _isAdministrator;
+    
+    /// <summary>Возвращает или задаёт идентификатор аутентифицированного пользователя.</summary>
     private Guid _userId;
 
+    /// <inheritdoc />
     protected override async Task OnInitializedAsync()
     {
         var state = await AuthenticationStateProvider.GetAuthenticationStateAsync();
@@ -149,6 +165,7 @@
         }
     }
 
+    /// <summary>Проверяет и сохраняет название зала и все семь записей расписания.</summary>
     private async Task SaveRoomAsync()
     {
         _error = null;
@@ -174,6 +191,8 @@
         }
     }
 
+    /// <summary>Деактивирует зал.</summary>
+    /// <param name="roomId">Идентификатор зала для деактивации.</param>
     private async Task DeactivateRoomAsync(Guid roomId)
     {
         _error = null;
@@ -189,12 +208,15 @@
         }
     }
 
+    /// <summary>Обновляет список активных залов для текущей компании и администратора.</summary>
     private async Task RefreshRoomsAsync()
     {
         _activeRooms.Clear();
         _activeRooms.AddRange(await BusinessManagement.GetRoomsAsync(_userId, BusinessId));
     }
 
+    /// <summary>Копирует текущие значения зала в редактор для изменения.</summary>
+    /// <param name="room">Зал, выбранный для редактирования.</param>
     private void EditRoom(RoomSummary room)
     {
         CurrentEditor.Id = room.Id;
@@ -208,6 +230,7 @@
         }
     }
 
+    /// <summary>Сбрасывает редактор зала к начальным значениям для добавления нового зала.</summary>
     private void ResetEditor()
     {
         CurrentEditor.Id = null;
@@ -220,6 +243,10 @@
         }
     }
 
+    /// <summary>Разбирает необязательное значение времени из формы с использованием инвариантного формата.</summary>
+    /// <param name="value">Текст времени, отправленный браузером.</param>
+    /// <returns>Разобранное местное время или <see langword="null"/>, если значение пусто.</returns>
+    /// <exception cref="DomainValidationException">Указано недопустимое значение времени.</exception>
     private static TimeOnly? ParseTime(string value)
     {
         if (string.IsNullOrWhiteSpace(value))
@@ -235,13 +262,17 @@
         throw new DomainValidationException("schedule.invalidTime");
     }
 
+    /// <summary>Содержит название и идентификатор зала, а также редактируемое недельное расписание.</summary>
     private sealed class RoomEditor
     {
+        /// <summary>Возвращает или задаёт отображаемое название зала.</summary>
         [Required, StringLength(100, MinimumLength = 1)]
         public string Name { get; set; } = string.Empty;
 
+        /// <summary>Возвращает или задаёт идентификатор существующего зала или null для нового зала.</summary>
         public Guid? Id { get; set; }
 
+        /// <summary>Возвращает или задаёт запись редактора для каждого дня недели.</summary>
         public List<DayEditor> Days { get; set; } =
         [
             .. Enum.GetValues<DayOfWeek>()
@@ -254,11 +285,16 @@
         ];
     }
 
+    /// <summary>Содержит редактируемое состояние открытия и местное время для одного дня недели.</summary>
     private sealed class DayEditor
     {
+        /// <summary>Возвращает или задаёт день недели, представленный этой строкой редактора.</summary>
         public DayOfWeek Day { get; set; }
+        /// <summary>Показывает, открыт ли зал в этот день недели.</summary>
         public bool IsOpen { get; set; }
+        /// <summary>Возвращает или задаёт текст местного времени открытия.</summary>
         public string OpensAt { get; set; } = "09:00";
+        /// <summary>Возвращает или задаёт текст местного времени закрытия.</summary>
         public string ClosesAt { get; set; } = "18:00";
     }
 }

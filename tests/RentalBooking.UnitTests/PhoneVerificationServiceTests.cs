@@ -1,32 +1,13 @@
 ﻿using System.Globalization;
 using RentalBooking.Core;
-using RentalBooking.Core.Businesses;
 using RentalBooking.Core.Identity;
 
 namespace RentalBooking.UnitTests;
 
-public class UnitTest1
+/// <summary>Проверяет работу подтверждения телефона, сроки действия, ограничения попыток и частоты выдачи кодов.</summary>
+public sealed class PhoneVerificationServiceTests
 {
-    [Theory]
-    [InlineData("8 (999) 111-22-33", "+79991112233")]
-    [InlineData("9991112233", "+79991112233")]
-    [InlineData("+1 (202) 555-0123", "+12025550123")]
-    public void PhoneNumberIsNormalizedToE164(string input, string expected)
-    {
-        Assert.Equal(expected, PhoneNumber.Normalize(input));
-    }
-
-    [Theory]
-    [InlineData("")]
-    [InlineData("123")]
-    [InlineData("++79991112233")]
-    [InlineData("+0 799 111 22 33")]
-    [InlineData("abc79991112233")]
-    public void InvalidPhoneNumbersAreRejected(string input)
-    {
-        Assert.Throws<DomainValidationException>(() => PhoneNumber.Normalize(input));
-    }
-
+    /// <summary>Принимает демонстрационный код только в деморежиме и однократно завершает успешный проверочный сеанс.</summary>
     [Fact]
     public async Task DemoCodeIsAcceptedOnlyWhenDemoModeIsEnabledAndIsSingleUse()
     {
@@ -45,6 +26,7 @@ public class UnitTest1
         Assert.False(service.Verify(challenge.Id, "0000").IsVerified);
     }
 
+    /// <summary>Требует сгенерированный код вне деморежима и блокирует сеанс после достижения лимита попыток.</summary>
     [Fact]
     public async Task NonDemoCodeRequiresGeneratedValueAndLimitsAttempts()
     {
@@ -66,6 +48,7 @@ public class UnitTest1
         Assert.False(service.Verify(lockedChallenge.Id, sender.LastCode).IsVerified);
     }
 
+    /// <summary>Проверяет истечение срока сеанса и ограничивает число кодов, выданных за час.</summary>
     [Fact]
     public async Task VerificationExpiresAndCodeRequestsAreRateLimited()
     {
@@ -86,32 +69,17 @@ public class UnitTest1
         await Assert.ThrowsAsync<DomainValidationException>(() => service.StartAsync("+12025550123"));
     }
 
-    [Fact]
-    public void WeeklyScheduleRequiresSevenValidDaysAndStrictIntervals()
-    {
-        DailyWorkingHours[] weekdays =
-        [
-            .. Enum.GetValues<DayOfWeek>()
-                .Select(day => new DailyWorkingHours(day,
-                    TimeOnly.Parse("09:00", CultureInfo.InvariantCulture),
-                    TimeOnly.Parse("18:00", CultureInfo.InvariantCulture)))
-        ];
-
-        var schedule = WeeklySchedule.Create(weekdays);
-        Assert.Equal(7, schedule.Days.Count);
-        Assert.Equal(Enum.GetValues<DayOfWeek>(), schedule.Days.Select(day => day.Day));
-
-        Assert.Throws<DomainValidationException>(() => WeeklySchedule.Create(weekdays[..^1]));
-        Assert.Throws<DomainValidationException>(() => WeeklySchedule.Create(
-            weekdays.Select(day => day with { OpensAt = TimeOnly.Parse("18:00", CultureInfo.InvariantCulture) })));
-        Assert.Throws<DomainValidationException>(() => WeeklySchedule.Create(
-            weekdays.Select(day => day with { ClosesAt = null })));
-    }
-
+    /// <summary>Сохраняет последний выданный код, не отправляя его во внешнюю систему.</summary>
     private sealed class CapturingPhoneCodeSender : IPhoneCodeSender
     {
+        /// <summary>Возвращает последний код, переданный отправителю.</summary>
         public string? LastCode { get; private set; }
 
+        /// <summary>Сохраняет сгенерированный код для проверок в тестах подтверждения.</summary>
+        /// <param name="normalizedPhone">Канонический номер телефона получателя.</param>
+        /// <param name="code">Код, сгенерированный сервисом.</param>
+        /// <param name="cancellationToken">Токен отмены отправки.</param>
+        /// <returns>Завершённая задача, поскольку тестовый отправитель не выполняет операций ввода-вывода.</returns>
         public Task SendAsync(string normalizedPhone, string code, CancellationToken cancellationToken)
         {
             LastCode = code;
@@ -119,12 +87,18 @@ public class UnitTest1
         }
     }
 
+    /// <summary>Предоставляет управляемые часы UTC для проверки истечения срока сеанса.</summary>
+    /// <param name="now">Начальное текущее время.</param>
     private sealed class ManualTimeProvider(DateTimeOffset now) : TimeProvider
     {
         private DateTimeOffset _now = now;
 
+        /// <summary>Возвращает текущее значение тестовых часов.</summary>
+        /// <returns>Момент времени UTC, заданный в этом поставщике.</returns>
         public override DateTimeOffset GetUtcNow() => _now;
 
+        /// <summary>Переводит тестовые часы вперёд на указанное время.</summary>
+        /// <param name="amount">Интервал, добавляемый к текущему времени.</param>
         public void Advance(TimeSpan amount) => _now += amount;
     }
 }

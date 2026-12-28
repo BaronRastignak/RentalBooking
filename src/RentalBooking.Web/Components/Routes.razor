@@ -1,4 +1,5 @@
-﻿@inject IStringLocalizer<SharedResource> Text
+﻿@* Настраивает маршрутизацию страниц Interactive Server и проверяет авторизацию на границе компонентов. *@
+@inject IStringLocalizer<SharedResource> Text
 
 <Router AppAssembly="typeof(Program).Assembly" NotFoundPage="typeof(Pages.NotFound)">
     <Found Context="routeData">

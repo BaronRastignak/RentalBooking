@@ -2,8 +2,13 @@ using System.Text;
 
 namespace RentalBooking.Core.Identity;
 
+/// <summary>Содержит инструменты нормализации введённых пользователем номеров телефонов.</summary>
 public static class PhoneNumber
 {
+    /// <summary>Нормализует допустимый номер телефона в строку формата E.164.</summary>
+    /// <param name="value">Номер для нормализации; распространённые знаки пунктуации и пробелы по краям игнорируются.</param>
+    /// <returns>Канонический международный номер с ведущим знаком плюса.</returns>
+    /// <exception cref="DomainValidationException">Значение пустое, имеет неверный формат или выходит за допустимые пределы количества цифр.</exception>
     public static string Normalize(string value)
     {
         if (string.IsNullOrWhiteSpace(value))

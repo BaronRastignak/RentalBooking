@@ -1,4 +1,5 @@
-﻿@page "/Error"
+﻿@* Отображает безопасные сведения об ошибке и диагностический идентификатор запроса, если он доступен. *@
+@page "/Error"
 @using System.Diagnostics
 
 <PageTitle>Error</PageTitle>
@@ -25,12 +26,17 @@
 </p>
 
 @code{
+    /// <summary>Возвращает текущий HTTP-контекст, если компонент отрисовывается в рамках HTTP-запроса.</summary>
     [CascadingParameter]
     private HttpContext? HttpContext { get; set; }
 
+    /// <summary>Возвращает диагностический идентификатор запроса, отображаемый на странице ошибки.</summary>
     private string? RequestId { get; set; }
+    
+    /// <summary>Показывает, доступен ли идентификатор запроса для отображения.</summary>
     private bool ShowRequestId => !string.IsNullOrEmpty(RequestId);
 
+    /// <inheritdoc />
     protected override void OnInitialized() =>
         RequestId = Activity.Current?.Id ?? HttpContext?.TraceIdentifier;
 }

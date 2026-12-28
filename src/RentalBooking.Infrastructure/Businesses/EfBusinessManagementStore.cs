@@ -5,13 +5,16 @@ using RentalBooking.Infrastructure.Persistence;
 
 namespace RentalBooking.Infrastructure.Businesses;
 
+/// <summary>Реализует хранение компаний и учётных записей с изоляцией по компании средствами EF Core.</summary>
+/// <param name="contextFactory">Создаёт новый контекст базы данных для каждой операции.</param>
 public sealed class EfBusinessManagementStore(IDbContextFactory<AppDbContext> contextFactory)
     : IBusinessManagementStore, IUserAccountStore
 {
+    /// <inheritdoc />
     public async Task<Guid> GetOrCreateUserIdAsync(string normalizedPhone, CancellationToken cancellationToken)
     {
         await using var context = await contextFactory.CreateDbContextAsync(cancellationToken);
-        Guid? existingId = await TryGetExistingId(context);
+        Guid? existingId = await TryGetExistingId(context, normalizedPhone, cancellationToken);
 
         if (existingId is not null)
         {
@@ -34,7 +37,7 @@ public sealed class EfBusinessManagementStore(IDbContextFactory<AppDbContext> co
         catch (DbUpdateException)
         {
             await using var retryContext = await contextFactory.CreateDbContextAsync(cancellationToken);
-            Guid? userId = await TryGetExistingId(retryContext);
+            Guid? userId = await TryGetExistingId(retryContext, normalizedPhone, cancellationToken);
             if (userId is not null)
             {
                 return userId.Value;
@@ -43,15 +46,23 @@ public sealed class EfBusinessManagementStore(IDbContextFactory<AppDbContext> co
             throw;
         }
 
-        async Task<Guid?> TryGetExistingId(AppDbContext appDbContext)
-        {
-            return await appDbContext.Users
-                .Where(u => u.NormalizedPhone == normalizedPhone)
-                .Select(u => (Guid?)u.Id)
-                .SingleOrDefaultAsync(cancellationToken);
-        }
     }
 
+    /// <summary>Ищет учётную запись по каноническому номеру телефона в указанном контексте.</summary>
+    /// <param name="context">Контекст базы данных для поиска.</param>
+    /// <param name="normalizedPhone">Канонический номер в формате E.164 для поиска.</param>
+    /// <param name="cancellationToken">Токен отмены запроса.</param>
+    /// <returns>Идентификатор найденной учётной записи или <see langword="null"/>, если её нет.</returns>
+    private static async Task<Guid?> TryGetExistingId(
+        AppDbContext context,
+        string normalizedPhone,
+        CancellationToken cancellationToken) =>
+        await context.Users
+            .Where(user => user.NormalizedPhone == normalizedPhone)
+            .Select(user => (Guid?)user.Id)
+            .SingleOrDefaultAsync(cancellationToken);
+
+    /// <inheritdoc />
     public async Task<IReadOnlyList<BusinessSummary>> GetBusinessesForAdministratorAsync(
         Guid userId,
         CancellationToken cancellationToken)
@@ -69,6 +80,7 @@ public sealed class EfBusinessManagementStore(IDbContextFactory<AppDbContext> co
             .ToListAsync(cancellationToken);
     }
 
+    /// <inheritdoc />
     public async Task<BusinessSummary> CreateBusinessAsync(
         Guid userId,
         string name,
@@ -103,6 +115,7 @@ public sealed class EfBusinessManagementStore(IDbContextFactory<AppDbContext> co
         return new BusinessSummary(business.Id, business.Name, business.Slug, business.TimeZoneId);
     }
 
+    /// <inheritdoc />
     public async Task<IReadOnlyList<RoomSummary>> GetRoomsForAdministratorAsync(
         Guid userId,
         Guid businessId,
@@ -137,6 +150,7 @@ public sealed class EfBusinessManagementStore(IDbContextFactory<AppDbContext> co
         ];
     }
 
+    /// <inheritdoc />
     public async Task<RoomSummary> SaveRoomForAdministratorAsync(
         Guid userId,
         Guid businessId,
@@ -187,6 +201,7 @@ public sealed class EfBusinessManagementStore(IDbContextFactory<AppDbContext> co
         return new RoomSummary(room.Id, room.Name, room.IsActive, schedule.Days);
     }
 
+    /// <inheritdoc />
     public async Task DeactivateRoomForAdministratorAsync(
         Guid userId,
         Guid businessId,
@@ -202,6 +217,12 @@ public sealed class EfBusinessManagementStore(IDbContextFactory<AppDbContext> co
         await context.SaveChangesAsync(cancellationToken);
     }
 
+    /// <summary>Проверяет, что пользователь является администратором в запрошенной компании.</summary>
+    /// <param name="context">Контекст с записями о связях пользователей и компаний.</param>
+    /// <param name="userId">Идентификатор аутентифицированного пользователя.</param>
+    /// <param name="businessId">Идентификатор компании, к которой запрашивается доступ.</param>
+    /// <param name="cancellationToken">Токен отмены запроса.</param>
+    /// <exception cref="BusinessAccessDeniedException">Для пользователя и компании не найдена запись с правами администратора.</exception>
     private static async Task EnsureAdministratorAsync(
         AppDbContext context,
         Guid userId,

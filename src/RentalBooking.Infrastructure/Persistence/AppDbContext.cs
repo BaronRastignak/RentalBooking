@@ -2,14 +2,27 @@ using Microsoft.EntityFrameworkCore;
 
 namespace RentalBooking.Infrastructure.Persistence;
 
+/// <summary>Контекст EF Core и реляционная модель базового приложения аренды.</summary>
+/// <param name="options">Настроенные параметры EF Core для провайдера базы данных.</param>
 public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(options)
 {
+    /// <summary>Возвращает набор учётных записей пользователей.</summary>
     public DbSet<UserEntity> Users => Set<UserEntity>();
+    
+    /// <summary>Возвращает набор компаний - владельцев залов.</summary>
     public DbSet<BusinessEntity> Businesses => Set<BusinessEntity>();
+    
+    /// <summary>Возвращает набор записей о связи пользователей с компаниями.</summary>
     public DbSet<BusinessMembershipEntity> BusinessMemberships => Set<BusinessMembershipEntity>();
+    
+    /// <summary>Возвращает набор залов.</summary>
     public DbSet<RoomEntity> Rooms => Set<RoomEntity>();
+    
+    /// <summary>Возвращает набор записей недельного расписания залов.</summary>
     public DbSet<WorkingHoursEntity> WorkingHours => Set<WorkingHoursEntity>();
 
+    /// <summary>Настраивает имена таблиц, индексы, связи и ограничение интервалов расписания.</summary>
+    /// <param name="modelBuilder"><see cref="ModelBuilder"/> модели EF Core.</param>
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.Entity<UserEntity>(entity =>

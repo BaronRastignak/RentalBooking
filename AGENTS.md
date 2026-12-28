@@ -23,5 +23,6 @@ Follow `.junie/plans/rental-booking-saas-prototype.md` for architecture, product
 ## Verification and delivery
 
 - Add tests with each stage: xUnit for domain rules, real PostgreSQL via Testcontainers for persistence, concurrency, and isolation, and Playwright for key browser flows. Do not substitute EF InMemory for PostgreSQL integration tests.
+- Never change previously added tests if they begin to fail after changes are made. Fix changes to make them pass. If tests become out-of-date, ask to update them, suggest updates, but never update them without approval.
 - Keep each delivered baseline runnable with Docker Compose, migrations, idempotent demo data, and passing regression checks. Do not present future-stage functionality as complete.
 - Document actual setup and verification commands as they become available; report checks not run and why.

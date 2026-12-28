@@ -1,4 +1,5 @@
-﻿@page "/"
+﻿@* Отображает главную страницу приложения и направляет посетителя ко входу или настройке компании. *@
+@page "/"
 @inject AuthenticationStateProvider AuthenticationStateProvider
 @inject IStringLocalizer<SharedResource> Text
 
@@ -17,8 +18,10 @@ else
 }
 
 @code {
+    /// <summary>Показывает, аутентифицирован ли текущий посетитель.</summary>
     private bool _isAuthenticated;
 
+    /// <inheritdoc />
     protected override async Task OnInitializedAsync()
     {
         var state = await AuthenticationStateProvider.GetAuthenticationStateAsync();

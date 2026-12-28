@@ -1,3 +1,4 @@
+@* Создаёт компанию для аутентифицированного пользователя и отображает его компании. *@
 @page "/onboarding"
 @attribute [Authorize]
 @inject AuthenticationStateProvider AuthenticationStateProvider
@@ -65,6 +66,7 @@
 </div>
 
 @code {
+    /// <summary>Содержит часовые пояса, предлагаемые в форме настройки компании.</summary>
     private static readonly (string Id, string Label)[] TimeZones =
     [
         ("Europe/Moscow", "Europe/Moscow (UTC+03:00)"),
@@ -72,13 +74,23 @@
         ("Asia/Yekaterinburg", "Asia/Yekaterinburg (UTC+05:00)")
     ];
 
+    /// <summary>Возвращает или задаёт модель формы, переданную запросом создания компании.</summary>
     [SupplyParameterFromForm(Name = "CurrentEditor", FormName = "create-business")]
     private BusinessEditor? Editor { get; set; }
+    
+    /// <summary>Возвращает текущую модель формы, при необходимости создавая её экземпляр по умолчанию.</summary>
     private BusinessEditor CurrentEditor => Editor ??= new BusinessEditor();
+    
+    /// <summary>Хранит компании, доступные аутентифицированному администратору.</summary>
     private readonly List<BusinessSummary> _businesses = [];
+    
+    /// <summary>Возвращает или задаёт код проверки, отображаемый на странице.</summary>
     private string? _error;
+    
+    /// <summary>Возвращает или задаёт идентификатор пользователя из серверной идентичности.</summary>
     private Guid _userId;
 
+    /// <inheritdoc />
     protected override async Task OnInitializedAsync()
     {
         var state = await AuthenticationStateProvider.GetAuthenticationStateAsync();
@@ -91,6 +103,7 @@
         _businesses.AddRange(await BusinessManagement.GetBusinessesAsync(_userId));
     }
 
+    /// <summary>Создаёт компанию по проверенным данным формы и открывает страницу её залов.</summary>
     private async Task CreateBusinessAsync()
     {
         _error = null;
@@ -105,11 +118,14 @@
         }
     }
 
+    /// <summary>Содержит поля, отправляемые формой создания компании.</summary>
     private sealed class BusinessEditor
     {
+        /// <summary>Возвращает или задаёт отображаемое название компании.</summary>
         [Required, StringLength(100, MinimumLength = 2)]
         public string Name { get; set; } = string.Empty;
 
+        /// <summary>Возвращает или задаёт идентификатор часового пояса компании.</summary>
         public string TimeZoneId { get; set; } = "Europe/Moscow";
     }
 }
