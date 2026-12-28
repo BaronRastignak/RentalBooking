@@ -1,0 +1,27 @@
+﻿@page "/"
+@inject AuthenticationStateProvider AuthenticationStateProvider
+@inject IStringLocalizer<SharedResource> Text
+
+<PageTitle>@Text["app.title"]</PageTitle>
+
+<h1>@Text["home.title"]</h1>
+<p>@Text["home.description"]</p>
+
+@if (_isAuthenticated)
+{
+    <a class="btn btn-primary" href="/onboarding">@Text["nav.businesses"]</a>
+}
+else
+{
+    <a class="btn btn-primary" href="/login">@Text["login.title"]</a>
+}
+
+@code {
+    private bool _isAuthenticated;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var state = await AuthenticationStateProvider.GetAuthenticationStateAsync();
+        _isAuthenticated = state.User.Identity?.IsAuthenticated == true;
+    }
+}

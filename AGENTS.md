@@ -7,6 +7,9 @@ Follow `.junie/plans/rental-booking-saas-prototype.md` for architecture, product
 - Use C# and .NET 10 LTS, Blazor Web App with Interactive Server, PostgreSQL 17, EF Core 10, and Npgsql 10. Keep the application a modular monolith; integration delivery runs in a separate worker.
 - Keep domain and application rules in Core, independent of UI and EF Core. UI and HTTP APIs must share application scenarios. Do not introduce microservices, a separate SPA, or a required Node.js toolchain.
 - Follow established C# conventions, use nullable reference types and async I/O, and pass cancellation tokens where appropriate. Create Blazor `DbContext` instances per operation using a factory, not per circuit.
+- Use collection expressions and `GeneratedRegex` attributes.
+- Use `System.Threading.Lock` for synchronization.
+- Add documentation comments to all types, methods, and properties.
 - Add Russian and English resources with each screen; Russian is the default. Keep currency in RUB regardless of UI language.
 
 ## Safety and correctness

@@ -1,0 +1,18 @@
+@if (_isReady)
+{
+    <span id="interactive-ready" hidden></span>
+}
+
+@code {
+    private bool _isReady;
+
+    protected override Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+            return Task.CompletedTask;
+        
+        _isReady = true;
+        StateHasChanged();
+        return Task.CompletedTask;
+    }
+}

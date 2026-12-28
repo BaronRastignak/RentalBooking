@@ -1,0 +1,37 @@
+services:
+  database:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: rental_booking
+      POSTGRES_USER: rental_booking
+      POSTGRES_HOST_AUTH_METHOD: trust
+    volumes:
+      - rental-booking-postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready --username=rental_booking --dbname=rental_booking"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 5s
+    restart: unless-stopped
+
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    depends_on:
+      database:
+        condition: service_healthy
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ASPNETCORE_URLS: http://+:8080
+      ConnectionStrings__Database: Host=database;Port=5432;Database=rental_booking;Username=rental_booking;Pooling=true
+      DemoMode__Enabled: "true"
+      Web__RequireHttps: "false"
+      Authentication__SecureCookies: "false"
+    ports:
+      - "8080:8080"
+    restart: unless-stopped
+
+volumes:
+  rental-booking-postgres-data:

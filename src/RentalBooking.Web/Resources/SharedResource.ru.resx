@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="app.title" xml:space="preserve"><value>Аренда залов</value></data>
+  <data name="home.title" xml:space="preserve"><value>Управление арендой залов</value></data>
+  <data name="home.description" xml:space="preserve"><value>Настройте бизнес, залы и недельное расписание в одном месте.</value></data>
+  <data name="nav.home" xml:space="preserve"><value>Главная</value></data>
+  <data name="nav.businesses" xml:space="preserve"><value>Мои компании</value></data>
+  <data name="nav.logout" xml:space="preserve"><value>Выйти</value></data>
+  <data name="culture.russian" xml:space="preserve"><value>Русский</value></data>
+  <data name="culture.english" xml:space="preserve"><value>English</value></data>
+  <data name="login.title" xml:space="preserve"><value>Вход по телефону</value></data>
+  <data name="login.description" xml:space="preserve"><value>Введите номер телефона для получения кода подтверждения.</value></data>
+  <data name="login.phone" xml:space="preserve"><value>Номер телефона</value></data>
+  <data name="login.sendCode" xml:space="preserve"><value>Продолжить</value></data>
+  <data name="login.code" xml:space="preserve"><value>Код подтверждения</value></data>
+  <data name="login.demoCode" xml:space="preserve"><value>Демо-код: 0000</value></data>
+  <data name="login.verify" xml:space="preserve"><value>Подтвердить и войти</value></data>
+  <data name="login.requiredTitle" xml:space="preserve"><value>Требуется вход</value></data>
+  <data name="login.requiredMessage" xml:space="preserve"><value>Войдите, чтобы управлять компаниями и залами.</value></data>
+  <data name="login.codeInvalid" xml:space="preserve"><value>Код неверный или срок его действия истёк. Запросите новый код.</value></data>
+  <data name="login.deliveryUnavailable" xml:space="preserve"><value>Отправка SMS не настроена.</value></data>
+  <data name="phone.invalid" xml:space="preserve"><value>Введите корректный номер телефона.</value></data>
+  <data name="phone.rateLimited" xml:space="preserve"><value>Слишком много запросов кода. Попробуйте позже.</value></data>
+  <data name="businesses.title" xml:space="preserve"><value>Компании</value></data>
+  <data name="businesses.description" xml:space="preserve"><value>Создайте компанию, затем добавьте залы и их недельное расписание.</value></data>
+  <data name="businesses.create" xml:space="preserve"><value>Создать компанию</value></data>
+  <data name="businesses.name" xml:space="preserve"><value>Название компании</value></data>
+  <data name="businesses.timeZone" xml:space="preserve"><value>Часовой пояс компании</value></data>
+  <data name="businesses.yourBusinesses" xml:space="preserve"><value>Ваши компании</value></data>
+  <data name="businesses.empty" xml:space="preserve"><value>У вас пока нет компаний.</value></data>
+  <data name="businesses.accessDenied" xml:space="preserve"><value>У вас нет прав администратора для этой компании.</value></data>
+  <data name="business.nameInvalid" xml:space="preserve"><value>Название компании должно содержать от 2 до 100 символов.</value></data>
+  <data name="business.timeZoneInvalid" xml:space="preserve"><value>Выберите корректный часовой пояс.</value></data>
+  <data name="rooms.title" xml:space="preserve"><value>Залы и недельное расписание</value></data>
+  <data name="rooms.create" xml:space="preserve"><value>Добавить зал</value></data>
+  <data name="rooms.edit" xml:space="preserve"><value>Изменить зал</value></data>
+  <data name="rooms.name" xml:space="preserve"><value>Название зала</value></data>
+  <data name="rooms.yourRooms" xml:space="preserve"><value>Активные залы</value></data>
+  <data name="rooms.empty" xml:space="preserve"><value>Залов пока нет. Добавьте первый зал выше.</value></data>
+  <data name="rooms.deactivate" xml:space="preserve"><value>Деактивировать</value></data>
+  <data name="room.nameInvalid" xml:space="preserve"><value>Название зала должно содержать от 1 до 100 символов.</value></data>
+  <data name="schedule.day" xml:space="preserve"><value>День</value></data>
+  <data name="schedule.open" xml:space="preserve"><value>Открыт</value></data>
+  <data name="schedule.opensAt" xml:space="preserve"><value>Открытие</value></data>
+  <data name="schedule.closesAt" xml:space="preserve"><value>Закрытие</value></data>
+  <data name="schedule.closed" xml:space="preserve"><value>Выходной</value></data>
+  <data name="schedule.incomplete" xml:space="preserve"><value>Укажите и время открытия, и время закрытия.</value></data>
+  <data name="schedule.invalidInterval" xml:space="preserve"><value>Время закрытия должно быть позже времени открытия.</value></data>
+  <data name="schedule.requiresSevenDays" xml:space="preserve"><value>Укажите каждый день недели ровно один раз.</value></data>
+  <data name="schedule.invalidTime" xml:space="preserve"><value>Укажите корректное время открытия и закрытия.</value></data>
+  <data name="day.0" xml:space="preserve"><value>Воскресенье</value></data>
+  <data name="day.1" xml:space="preserve"><value>Понедельник</value></data>
+  <data name="day.2" xml:space="preserve"><value>Вторник</value></data>
+  <data name="day.3" xml:space="preserve"><value>Среда</value></data>
+  <data name="day.4" xml:space="preserve"><value>Четверг</value></data>
+  <data name="day.5" xml:space="preserve"><value>Пятница</value></data>
+  <data name="day.6" xml:space="preserve"><value>Суббота</value></data>
+  <data name="common.save" xml:space="preserve"><value>Сохранить</value></data>
+  <data name="common.cancel" xml:space="preserve"><value>Отмена</value></data>
+  <data name="common.edit" xml:space="preserve"><value>Изменить</value></data>
+  <data name="notFound.title" xml:space="preserve"><value>Страница не найдена</value></data>
+  <data name="notFound.message" xml:space="preserve"><value>Запрошенная страница не существует.</value></data>
+</root>

@@ -1,0 +1,16 @@
+﻿@inject IStringLocalizer<SharedResource> Text
+
+<Router AppAssembly="typeof(Program).Assembly" NotFoundPage="typeof(Pages.NotFound)">
+    <Found Context="routeData">
+        <AuthorizeRouteView RouteData="routeData" DefaultLayout="typeof(Layout.MainLayout)">
+            <NotAuthorized>
+                <LayoutView Layout="typeof(Layout.MainLayout)">
+                    <h1>@Text["login.requiredTitle"]</h1>
+                    <p>@Text["login.requiredMessage"]</p>
+                    <a class="btn btn-primary" href="/login">@Text["login.title"]</a>
+                </LayoutView>
+            </NotAuthorized>
+        </AuthorizeRouteView>
+        <FocusOnNavigate RouteData="routeData" Selector="h1" />
+    </Found>
+</Router>

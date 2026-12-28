@@ -1,0 +1,23 @@
+@page "/logout"
+@attribute [Authorize]
+@inject IStringLocalizer<SharedResource> Text
+@{
+    Layout = null;
+}
+<!DOCTYPE html>
+<html lang="@CultureInfo.CurrentUICulture.Name">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@Text["nav.logout"] - @Text["app.title"]</title>
+</head>
+<body>
+    <main class="container py-4">
+        <h1>@Text["nav.logout"]</h1>
+        <form method="post" action="/auth/logout" data-enhance="false">
+            @Html.AntiForgeryToken()
+            <button class="btn btn-primary" type="submit">@Text["nav.logout"]</button>
+        </form>
+    </main>
+</body>
+</html>

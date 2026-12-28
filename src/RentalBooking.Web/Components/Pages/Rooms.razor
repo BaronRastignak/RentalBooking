@@ -1,0 +1,264 @@
+@page "/businesses/{BusinessId:guid}/rooms"
+@attribute [Authorize]
+@inject AuthenticationStateProvider AuthenticationStateProvider
+@inject BusinessManagementService BusinessManagement
+@inject NavigationManager NavigationManager
+@inject IStringLocalizer<SharedResource> Text
+
+<PageTitle>@Text["rooms.title"] - @Text["app.title"]</PageTitle>
+
+<InteractiveReady />
+
+<div class="container py-4">
+    <a href="/onboarding">← @Text["businesses.title"]</a>
+    @if (_business is not null)
+    {
+        <h1 class="mt-3">@_business.Name</h1>
+        <p>@Text["businesses.timeZone"]: @_business.TimeZoneId</p>
+    }
+    <h2 class="h3">@Text["rooms.title"]</h2>
+
+    @if (!string.IsNullOrWhiteSpace(_error))
+    {
+        <div class="alert alert-danger" role="alert">@Text[_error]</div>
+    }
+
+    @if (!_isAdministrator)
+    {
+        <div class="alert alert-warning" role="alert">@Text["businesses.accessDenied"]</div>
+    }
+    else
+    {
+        <section class="card mb-4">
+            <div class="card-body">
+                <h3 class="h5">@(CurrentEditor.Id is null ? Text["rooms.create"] : Text["rooms.edit"])</h3>
+                <EditForm Model="CurrentEditor" OnValidSubmit="SaveRoomAsync" FormName="save-room">
+                    <DataAnnotationsValidator />
+                    <ValidationSummary />
+                    <div class="mb-3">
+                        <label class="form-label" for="room-name">@Text["rooms.name"]</label>
+                        <input id="room-name" class="form-control" @bind="CurrentEditor.Name" @bind:event="oninput" />
+                        <ValidationMessage For="() => CurrentEditor.Name" />
+                    </div>
+
+                    <div class="table-responsive">
+                        <table class="table align-middle">
+                            <thead>
+                                <tr><th>@Text["schedule.day"]</th><th>@Text["schedule.open"]</th><th>@Text["schedule.opensAt"]</th><th>@Text["schedule.closesAt"]</th></tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var day in CurrentEditor.Days)
+                                {
+                                    var dayIndex = (int)day.Day;
+                                    <tr>
+                                        <th>
+                                            <input type="hidden" name="@($"CurrentEditor.Days[{dayIndex}].Day")" value="@dayIndex" />
+                                            @Text[$"day.{dayIndex}"]
+                                        </th>
+                                        <td><input type="checkbox" name="@($"CurrentEditor.Days[{dayIndex}].IsOpen")" class="form-check-input" aria-label="@Text["schedule.open"]" @bind="day.IsOpen" /></td>
+                                        <td><input class="form-control" type="time" name="@($"CurrentEditor.Days[{dayIndex}].OpensAt")" value="@day.OpensAt" @onchange="args => day.OpensAt = args.Value?.ToString() ?? string.Empty" /></td>
+                                        <td><input class="form-control" type="time" name="@($"CurrentEditor.Days[{dayIndex}].ClosesAt")" value="@day.ClosesAt" @onchange="args => day.ClosesAt = args.Value?.ToString() ?? string.Empty" /></td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <button class="btn btn-primary" type="submit">@Text["common.save"]</button>
+                    @if (CurrentEditor.Id is not null)
+                    {
+                        <button class="btn btn-outline-secondary ms-2" type="button" @onclick="ResetEditor">@Text["common.cancel"]</button>
+                    }
+                </EditForm>
+            </div>
+        </section>
+
+        <section>
+            <h3 class="h4">@Text["rooms.yourRooms"] (@_activeRooms.Count)</h3>
+            @if (_activeRooms.Count == 0)
+            {
+                <p>@Text["rooms.empty"]</p>
+            }
+            else
+            {
+                <div class="row g-3">
+                    @foreach (var room in _activeRooms)
+                    {
+                        <div class="col-12 col-xl-6">
+                            <article class="card h-100">
+                                <div class="card-body">
+                                    <h4 class="h5">@room.Name</h4>
+                                    <ul class="list-unstyled mb-3">
+                                        @foreach (var hours in room.WorkingHours)
+                                        {
+                                            <li>
+                                                <span>@Text[$"day.{(int)hours.Day}"]:</span>
+                                                @(hours.IsClosed ? Text["schedule.closed"].Value : $"{hours.OpensAt:HH:mm}–{hours.ClosesAt:HH:mm}")
+                                            </li>
+                                        }
+                                    </ul>
+                                    <button class="btn btn-outline-primary btn-sm" type="button" @onclick="() => EditRoom(room)">@Text["common.edit"]</button>
+                                    <button class="btn btn-outline-danger btn-sm ms-2" type="button" @onclick="() => DeactivateRoomAsync(room.Id)">@Text["rooms.deactivate"]</button>
+                                </div>
+                            </article>
+                        </div>
+                    }
+                </div>
+            }
+        </section>
+    }
+</div>
+
+@code {
+    [Parameter]
+    public Guid BusinessId { get; set; }
+
+    private readonly List<RoomSummary> _activeRooms = [];
+    [SupplyParameterFromForm(Name = "CurrentEditor", FormName = "save-room")]
+    private RoomEditor? Editor { get; set; }
+    private RoomEditor CurrentEditor => Editor ??= new RoomEditor();
+    private BusinessSummary? _business;
+    private string? _error;
+    private bool _isAdministrator;
+    private Guid _userId;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var state = await AuthenticationStateProvider.GetAuthenticationStateAsync();
+        if (!Guid.TryParse(state.User.FindFirstValue(ClaimTypes.NameIdentifier), out _userId))
+        {
+            NavigationManager.NavigateTo("/login", forceLoad: true);
+            return;
+        }
+
+        try
+        {
+            IReadOnlyList<BusinessSummary> businesses = await BusinessManagement.GetBusinessesAsync(_userId);
+            _business = businesses.SingleOrDefault(business => business.Id == BusinessId);
+            if (_business is null)
+            {
+                return;
+            }
+
+            _activeRooms.AddRange(await BusinessManagement.GetRoomsAsync(_userId, BusinessId));
+            _isAdministrator = true;
+        }
+        catch (BusinessAccessDeniedException)
+        {
+            _isAdministrator = false;
+        }
+    }
+
+    private async Task SaveRoomAsync()
+    {
+        _error = null;
+        try
+        {
+            IEnumerable<DailyWorkingHours> schedule = CurrentEditor.Days.Select(day => new DailyWorkingHours(
+                day.Day,
+                day.IsOpen ? ParseTime(day.OpensAt) : null,
+                day.IsOpen ? ParseTime(day.ClosesAt) : null));
+
+            await BusinessManagement.SaveRoomAsync(_userId, BusinessId, CurrentEditor.Id, CurrentEditor.Name, schedule);
+            ResetEditor();
+            await RefreshRoomsAsync();
+        }
+        catch (DomainValidationException exception)
+        {
+            _error = exception.Code;
+        }
+        catch (BusinessAccessDeniedException)
+        {
+            _isAdministrator = false;
+            _error = "businesses.accessDenied";
+        }
+    }
+
+    private async Task DeactivateRoomAsync(Guid roomId)
+    {
+        _error = null;
+        try
+        {
+            await BusinessManagement.DeactivateRoomAsync(_userId, BusinessId, roomId);
+            await RefreshRoomsAsync();
+        }
+        catch (BusinessAccessDeniedException)
+        {
+            _isAdministrator = false;
+            _error = "businesses.accessDenied";
+        }
+    }
+
+    private async Task RefreshRoomsAsync()
+    {
+        _activeRooms.Clear();
+        _activeRooms.AddRange(await BusinessManagement.GetRoomsAsync(_userId, BusinessId));
+    }
+
+    private void EditRoom(RoomSummary room)
+    {
+        CurrentEditor.Id = room.Id;
+        CurrentEditor.Name = room.Name;
+        foreach (var day in CurrentEditor.Days)
+        {
+            var savedDay = room.WorkingHours.Single(hours => hours.Day == day.Day);
+            day.IsOpen = !savedDay.IsClosed;
+            day.OpensAt = savedDay.OpensAt?.ToString("HH:mm", CultureInfo.InvariantCulture) ?? "09:00";
+            day.ClosesAt = savedDay.ClosesAt?.ToString("HH:mm", CultureInfo.InvariantCulture) ?? "18:00";
+        }
+    }
+
+    private void ResetEditor()
+    {
+        CurrentEditor.Id = null;
+        CurrentEditor.Name = string.Empty;
+        foreach (var day in CurrentEditor.Days)
+        {
+            day.IsOpen = false;
+            day.OpensAt = "09:00";
+            day.ClosesAt = "18:00";
+        }
+    }
+
+    private static TimeOnly? ParseTime(string value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return null;
+        }
+
+        if (TimeOnly.TryParse(value, CultureInfo.InvariantCulture, DateTimeStyles.None, out var time))
+        {
+            return time;
+        }
+
+        throw new DomainValidationException("schedule.invalidTime");
+    }
+
+    private sealed class RoomEditor
+    {
+        [Required, StringLength(100, MinimumLength = 1)]
+        public string Name { get; set; } = string.Empty;
+
+        public Guid? Id { get; set; }
+
+        public List<DayEditor> Days { get; set; } =
+        [
+            .. Enum.GetValues<DayOfWeek>()
+                .Select(day => new DayEditor
+                {
+                    Day = day,
+                    OpensAt = "09:00",
+                    ClosesAt = "18:00"
+                })
+        ];
+    }
+
+    private sealed class DayEditor
+    {
+        public DayOfWeek Day { get; set; }
+        public bool IsOpen { get; set; }
+        public string OpensAt { get; set; } = "09:00";
+        public string ClosesAt { get; set; } = "18:00";
+    }
+}
