@@ -64,8 +64,10 @@ public sealed class PricingTableTest
             new PageGetByRoleOptions { Name = "Сортировать по: День недели" });
         await sortByWeekday.ClickAsync();
         await AssertDaysAsync(page, table, ["Monday", "Wednesday", "Sunday"]);
+        Assert.Equal("ascending", await table.Locator("thead th").Nth(1).GetAttributeAsync("aria-sort"));
         await sortByWeekday.ClickAsync();
-        await AssertDaysAsync(page, table, ["Monday", "Wednesday", "Sunday"]);
+        await AssertDaysAsync(page, table, ["Sunday", "Wednesday", "Monday"]);
+        Assert.Equal("descending", await table.Locator("thead th").Nth(1).GetAttributeAsync("aria-sort"));
 
         var sortByRate = page.GetByRole(
             AriaRole.Button,

@@ -187,19 +187,13 @@
     /// <summary>Хранит столбец, по которому отсортированы интервальные ставки.</summary>
     private RuleSortColumn? _sortColumn;
 
-    /// <summary>Показывает обратный порядок текущей сортировки, кроме календарного порядка дней недели.</summary>
+    /// <summary>Показывает обратный порядок текущей сортировки.</summary>
     private bool _sortDescending;
 
     /// <summary>Возвращает дни недели в календарном порядке от понедельника до воскресенья.</summary>
-    private static readonly DayOfWeek[] Weekdays = [
-        DayOfWeek.Monday,
-        DayOfWeek.Tuesday,
-        DayOfWeek.Wednesday,
-        DayOfWeek.Thursday,
-        DayOfWeek.Friday,
-        DayOfWeek.Saturday,
-        DayOfWeek.Sunday
-    ];
+    private static readonly DayOfWeek[] Weekdays = Enum.GetValues<DayOfWeek>()
+        .OrderBy(WeekdayOrder.GetSortKey)
+        .ToArray();
 
 
     /// <summary>Хранит идентификатор пользователя из доверенного principal.</summary>
@@ -267,7 +261,7 @@
         return _sortColumn switch
         {
             RuleSortColumn.Category => SortRuleRows(rows, row => GetCategoryName(row.Rule.CategoryId), StringComparer.CurrentCultureIgnoreCase),
-            RuleSortColumn.Day => rows.OrderBy(row => GetWeekdaySortOrder(row.Rule.Day)).ThenBy(row => row.Index),
+            RuleSortColumn.Day => SortRuleRows(rows, row => WeekdayOrder.GetSortKey(row.Rule.Day)),
             RuleSortColumn.Start => SortRuleRows(rows, row => row.Rule.StartTime, StringComparer.Ordinal),
             RuleSortColumn.End => SortRuleRows(rows, row => row.Rule.EndTime, StringComparer.Ordinal),
             RuleSortColumn.HourlyRate => SortRuleRows(rows, row => row.Rule.HourlyRate),
@@ -275,11 +269,11 @@
         };
     }
 
-    /// <summary>Сортирует интервалы по выбранному столбцу; дни недели всегда идут от понедельника к воскресенью.</summary>
+    /// <summary>Сортирует интервалы по выбранному столбцу, переключая направление при повторном выборе.</summary>
     /// <param name="column">Столбец тарифной таблицы.</param>
     private void SortRules(RuleSortColumn column)
     {
-        if (_sortColumn == column && column != RuleSortColumn.Day)
+        if (_sortColumn == column)
         {
             _sortDescending = !_sortDescending;
         }
@@ -315,13 +309,6 @@
         return _editor!.Categories.FirstOrDefault(category => category.Id == categoryId)?.Name ?? string.Empty;
     }
 
-    /// <summary>Преобразует день недели в порядок с понедельником на первом месте.</summary>
-    /// <param name="day">День недели .NET.</param>
-    /// <returns>Позиция дня от 0 для понедельника до 6 для воскресенья.</returns>
-    private static int GetWeekdaySortOrder(DayOfWeek day)
-    {
-        return day == DayOfWeek.Sunday ? 6 : (int)day - 1;
-    }
 
     /// <summary>Возвращает ARIA-состояние заголовка столбца.</summary>
     /// <param name="column">Столбец тарифной таблицы.</param>
@@ -333,7 +320,7 @@
             return "none";
         }
 
-        return _sortDescending && column != RuleSortColumn.Day ? "descending" : "ascending";
+        return _sortDescending ? "descending" : "ascending";
     }
 
     /// <summary>Возвращает стрелку активного направления сортировки.</summary>
@@ -346,7 +333,7 @@
             return string.Empty;
         }
 
-        return _sortDescending && column != RuleSortColumn.Day ? "▼" : "▲";
+        return _sortDescending ? "▼" : "▲";
     }
 
     /// <summary>Возвращает локализованную доступную подпись для сортировки столбца.</summary>

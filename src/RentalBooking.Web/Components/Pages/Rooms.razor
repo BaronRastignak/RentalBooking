@@ -50,7 +50,7 @@
                                 <tr><th>@Text["schedule.day"]</th><th>@Text["schedule.open"]</th><th>@Text["schedule.opensAt"]</th><th>@Text["schedule.closesAt"]</th></tr>
                             </thead>
                             <tbody>
-                                @foreach (var day in CurrentEditor.Days)
+                                @foreach (var day in CurrentEditor.Days.OrderBy(day => WeekdayOrder.GetSortKey(day.Day)))
                                 {
                                     var dayIndex = (int)day.Day;
                                     <tr>
@@ -92,7 +92,7 @@
                                 <div class="card-body">
                                     <h4 class="h5">@room.Name</h4>
                                     <ul class="list-unstyled mb-3">
-                                        @foreach (var hours in room.WorkingHours)
+                                        @foreach (var hours in room.WorkingHours.OrderBy(hours => WeekdayOrder.GetSortKey(hours.Day)))
                                         {
                                             <li>
                                                 <span>@Text[$"day.{(int)hours.Day}"]:</span>
