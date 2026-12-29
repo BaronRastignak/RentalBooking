@@ -174,7 +174,7 @@ Task CancelAsync(CancelBooking command, CancellationToken ct);
 
 # Delivery Steps
 
-###   Step 1: Бейзлайн 1 — регистрация бизнеса и настройка залов
+### ✓ Step 1: Бейзлайн 1 — регистрация бизнеса и настройка залов
 Работает изолированная настройка двух компаний через web-интерфейс с сохранением данных после перезапуска.
 
 - Создать решение, границы модулей `Core`/`Infrastructure`/`Web`, PostgreSQL-миграции и начальный Compose-запуск с README.
