@@ -1,0 +1,152 @@
+@* Отображает диалоги входа и подтверждения выхода поверх общего макета приложения. *@
+@implements IDisposable
+@inject AuthenticationStateProvider AuthenticationStateProvider
+@inject IConfiguration Configuration
+@inject NavigationManager NavigationManager
+@inject IStringLocalizer<SharedResource> Text
+
+@switch (_dialog)
+{
+    case "login" when !_isAuthenticated:
+    {
+        <div class="auth-modal-backdrop">
+            <section class="auth-modal" role="dialog" aria-modal="true" aria-labelledby="login-dialog-title">
+                <header class="auth-modal-header">
+                    <h2 id="login-dialog-title">@Text["login.title"]</h2>
+                    <a class="auth-modal-close" href="/" data-enhance-nav="false" aria-label="@Text["common.cancel"]">&times;</a>
+                </header>
+                <p>@Text["login.description"]</p>
+
+                @if (!string.IsNullOrWhiteSpace(_error))
+                {
+                    <div class="alert alert-warning" role="alert">@Text[_error]</div>
+                }
+
+                @if (_isInteractive)
+                {
+                    if (string.IsNullOrWhiteSpace(_challengeId))
+                    {
+                        <form method="post" action="/auth/challenge" data-enhance="false">
+                            <AntiforgeryToken />
+                            <input type="hidden" name="returnUrl" value="@_returnUrl" />
+                            <div class="mb-3">
+                                <label for="login-phone" class="form-label">@Text["login.phone"]</label>
+                                <input id="login-phone" name="phone" class="form-control" type="tel" autocomplete="tel" required maxlength="24" />
+                            </div>
+                            <button class="btn btn-primary" type="submit">@Text["login.sendCode"]</button>
+                        </form>
+                    }
+                    else
+                    {
+                        <form method="post" action="/auth/verify" data-enhance="false">
+                            <AntiforgeryToken />
+                            <input type="hidden" name="challenge" value="@_challengeId" />
+                            <input type="hidden" name="returnUrl" value="@_returnUrl" />
+                            <div class="mb-3">
+                                <label for="login-code" class="form-label">@Text["login.code"]</label>
+                                <input id="login-code" name="code" class="form-control" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{4,6}" required maxlength="6" />
+                            </div>
+                            @if (_demoModeEnabled)
+                            {
+                                <p class="form-text">@Text["login.demoCode"]</p>
+                            }
+                            <button class="btn btn-primary" type="submit">@Text["login.verify"]</button>
+                        </form>
+                    }
+                }
+            </section>
+        </div>
+        break;
+    }
+    case "logout" when _isAuthenticated:
+        <div class="auth-modal-backdrop">
+            <section class="auth-modal" role="dialog" aria-modal="true" aria-labelledby="logout-dialog-title">
+                <header class="auth-modal-header">
+                    <h2 id="logout-dialog-title">@Text["nav.logout"]</h2>
+                    <a class="auth-modal-close" href="/" data-enhance-nav="false" aria-label="@Text["common.cancel"]">&times;</a>
+                </header>
+                <p>@Text["logout.confirmation"]</p>
+                <div class="d-flex justify-content-end gap-2">
+                    <a class="btn btn-outline-secondary" href="/" data-enhance-nav="false">@Text["common.cancel"]</a>
+                    <form method="post" action="/auth/logout" data-enhance="false">
+                        <AntiforgeryToken />
+                        <button class="btn btn-primary" type="submit">@Text["nav.logout"]</button>
+                    </form>
+                </div>
+            </section>
+        </div>
+        break;
+}
+
+@code {
+    /// <summary>Показывает, аутентифицирован ли текущий пользователь.</summary>
+    private bool _isAuthenticated;
+
+    /// <summary>Содержит идентификатор открытого диалога из строки запроса.</summary>
+    private string? _dialog;
+
+    /// <summary>Содержит идентификатор текущего сеанса подтверждения телефона.</summary>
+    private string? _challengeId;
+
+    /// <summary>Содержит код ошибки, отображаемый в диалоге входа.</summary>
+    private string? _error;
+
+    /// <summary>Содержит локальный адрес возврата после успешного входа.</summary>
+    private string _returnUrl = "/onboarding";
+
+    /// <summary>Показывает, разрешён ли демонстрационный код подтверждения.</summary>
+    private bool _demoModeEnabled;
+
+    /// <summary>Показывает, завершилась ли первая интерактивная отрисовка компонента.</summary>
+    private bool _isInteractive;
+
+    /// <summary>Загружает состояние пользователя и синхронизирует диалог с адресной строкой.</summary>
+    protected override async Task OnInitializedAsync()
+    {
+        NavigationManager.LocationChanged += HandleLocationChanged;
+        _demoModeEnabled = Configuration.GetValue("DemoMode:Enabled", false);
+        await UpdateDialogStateAsync();
+    }
+
+    /// <summary>Разрешает ввод в форме после подключения интерактивного режима.</summary>
+    /// <param name="firstRender">Показывает, является ли это первой отрисовкой компонента.</param>
+    /// <returns>Завершённая задача обновления состояния после первой отрисовки.</returns>
+    protected override Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+            return Task.CompletedTask;
+        
+        _isInteractive = true;
+        StateHasChanged();
+        return Task.CompletedTask;
+    }
+
+    /// <summary>Обновляет состояние диалога после изменения текущего URL.</summary>
+    /// <param name="sender">Источник события навигации.</param>
+    /// <param name="args">Данные изменившегося URL.</param>
+    private void HandleLocationChanged(object? sender, LocationChangedEventArgs args) =>
+        _ = InvokeAsync(async () =>
+        {
+            await UpdateDialogStateAsync();
+            StateHasChanged();
+        });
+
+    /// <summary>Считывает выбранный диалог, данные входа и состояние аутентификации.</summary>
+    private async Task UpdateDialogStateAsync()
+    {
+        var uri = NavigationManager.ToAbsoluteUri(NavigationManager.Uri);
+        var query = Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(uri.Query);
+        var state = await AuthenticationStateProvider.GetAuthenticationStateAsync();
+
+        _isAuthenticated = state.User.Identity?.IsAuthenticated == true;
+        _dialog = query.TryGetValue("dialog", out var dialog) ? dialog.ToString() : null;
+        _challengeId = query.TryGetValue("challenge", out var challenge) ? challenge.ToString() : null;
+        _error = query.TryGetValue("error", out var error) ? error.ToString() : null;
+        _returnUrl = query.TryGetValue("returnUrl", out var returnUrl)
+            ? returnUrl.ToString()
+            : "/onboarding";
+    }
+
+    /// <summary>Отписывается от события навигации при удалении компонента.</summary>
+    public void Dispose() => NavigationManager.LocationChanged -= HandleLocationChanged;
+}

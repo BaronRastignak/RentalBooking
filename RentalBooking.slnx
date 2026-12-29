@@ -1,1 +1,12 @@
-<Solution />
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/RentalBooking.Core/RentalBooking.Core.csproj" />
+    <Project Path="src/RentalBooking.Infrastructure/RentalBooking.Infrastructure.csproj" />
+    <Project Path="src/RentalBooking.Web/RentalBooking.Web.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/RentalBooking.E2ETests/RentalBooking.E2ETests.csproj" />
+    <Project Path="tests/RentalBooking.IntegrationTests/RentalBooking.IntegrationTests.csproj" />
+    <Project Path="tests/RentalBooking.UnitTests/RentalBooking.UnitTests.csproj" />
+  </Folder>
+</Solution>
