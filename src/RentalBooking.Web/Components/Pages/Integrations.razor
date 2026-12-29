@@ -45,7 +45,7 @@
                     {
                         <tr data-testid="outbox-row-@delivery.EventId">
                             <td><code>@delivery.EventId</code><br />@delivery.EventType</td>
-                            <td><code>@delivery.BookingId</code><br />v@delivery.BookingVersion</td>
+                            <td><code>@delivery.BookingId</code><br />@($"v{delivery.BookingVersion}")</td>
                             <td>@Text[$"integration.status.{delivery.Status}"]</td>
                             <td>@delivery.Attempts</td>
                             <td>@delivery.OccurredAtUtc.ToString("u")</td>

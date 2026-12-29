@@ -5,10 +5,17 @@ using Microsoft.AspNetCore.Localization;
 using RentalBooking.Core.Identity;
 using RentalBooking.Infrastructure;
 using RentalBooking.Infrastructure.Persistence;
+using RentalBooking.Web;
 using RentalBooking.Web.Components;
 using RentalBooking.Web.Endpoints;
 using RentalBooking.Web.Identity;
 using Microsoft.EntityFrameworkCore;
+
+if (args is ["--health-probe"])
+{
+    Environment.ExitCode = await HealthProbe.RunAsync();
+    return;
+}
 
 var builder = WebApplication.CreateBuilder(args);
 var demoModeEnabled = builder.Configuration.GetValue("DemoMode:Enabled", false);
