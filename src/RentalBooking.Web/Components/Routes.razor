@@ -5,11 +5,9 @@
     <Found Context="routeData">
         <AuthorizeRouteView RouteData="routeData" DefaultLayout="typeof(Layout.MainLayout)">
             <NotAuthorized>
-                <LayoutView Layout="typeof(Layout.MainLayout)">
-                    <h1>@Text["login.requiredTitle"]</h1>
-                    <p>@Text["login.requiredMessage"]</p>
-                    <a class="btn btn-primary" href="/login">@Text["login.title"]</a>
-                </LayoutView>
+                <h1>@Text["login.requiredTitle"]</h1>
+                <p>@Text["login.requiredMessage"]</p>
+                <a class="btn btn-primary" href="/login" data-enhance-nav="false">@Text["login.title"]</a>
             </NotAuthorized>
         </AuthorizeRouteView>
         <FocusOnNavigate RouteData="routeData" Selector="h1" />

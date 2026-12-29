@@ -2,6 +2,7 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Antiforgery;
+using Microsoft.AspNetCore.WebUtilities;
 using RentalBooking.Core;
 using RentalBooking.Core.Identity;
 
@@ -31,15 +32,17 @@ public static class AuthEndpoints
                 var challenge = await verificationService.StartAsync(
                     form["phone"].ToString(),
                     context.RequestAborted);
-                return Results.Redirect($"/login?challenge={challenge.Id:D}");
+                return Results.Redirect(BuildLoginRedirect(
+                    form["returnUrl"].ToString(),
+                    challenge.Id.ToString("D")));
             }
             catch (DomainValidationException exception)
             {
-                return Results.Redirect($"/login?error={Uri.EscapeDataString(exception.Code)}");
+                return Results.Redirect(BuildLoginRedirect(form["returnUrl"].ToString(), error: exception.Code));
             }
             catch (InvalidOperationException)
             {
-                return Results.Redirect("/login?error=login.deliveryUnavailable");
+                return Results.Redirect(BuildLoginRedirect(form["returnUrl"].ToString(), error: "login.deliveryUnavailable"));
             }
         }).AllowAnonymous();
 
@@ -57,13 +60,18 @@ public static class AuthEndpoints
             var form = await context.Request.ReadFormAsync(context.RequestAborted);
             if (!Guid.TryParse(form["challenge"], out var challengeId))
             {
-                return Results.Redirect("/login?error=login.codeInvalid");
+                return Results.Redirect(BuildLoginRedirect(
+                    form["returnUrl"].ToString(),
+                    error: "login.codeInvalid"));
             }
 
             var result = verificationService.Verify(challengeId, form["code"].ToString());
             if (!result.IsVerified || result.NormalizedPhone is null)
             {
-                return Results.Redirect($"/login?challenge={challengeId:D}&error=login.codeInvalid");
+                return Results.Redirect(BuildLoginRedirect(
+                    form["returnUrl"].ToString(),
+                    challengeId.ToString("D"),
+                    "login.codeInvalid"));
             }
 
             var userId = await accountService.GetOrCreateAsync(result.NormalizedPhone, context.RequestAborted);
@@ -75,7 +83,7 @@ public static class AuthEndpoints
                 principal,
                 new AuthenticationProperties { IsPersistent = true });
 
-            return Results.Redirect("/onboarding");
+            return Results.Redirect(GetLocalReturnUrl(form["returnUrl"].ToString()));
         }).AllowAnonymous();
 
         endpoints.MapPost("/auth/logout", async (HttpContext context, IAntiforgery antiforgery) =>
@@ -91,4 +99,42 @@ public static class AuthEndpoints
 
         return endpoints;
     }
+
+    /// <summary>Создаёт адрес открытия модального окна входа с сохранением данных проверочного сеанса.</summary>
+    /// <param name="returnUrl">Локальный адрес, на который следует вернуться после входа.</param>
+    /// <param name="challengeId">Идентификатор проверочного сеанса, если он создан.</param>
+    /// <param name="error">Код ошибки для локализации, если проверка завершилась ошибкой.</param>
+    /// <returns>Локальный URL главной страницы с параметрами модального окна входа.</returns>
+    private static string BuildLoginRedirect(string? returnUrl, string? challengeId = null, string? error = null)
+    {
+        var query = new Dictionary<string, string?>
+        {
+            ["dialog"] = "login",
+            ["returnUrl"] = GetLocalReturnUrl(returnUrl)
+        };
+
+        if (challengeId is not null)
+        {
+            query["challenge"] = challengeId;
+        }
+
+        if (error is not null)
+        {
+            query["error"] = error;
+        }
+
+        return QueryHelpers.AddQueryString("/", query);
+    }
+
+    /// <summary>Оставляет адрес возврата в пределах текущего сайта.</summary>
+    /// <param name="returnUrl">Адрес возврата, полученный из формы.</param>
+    /// <returns>Локальный адрес или страница настройки компании по умолчанию.</returns>
+    private static string GetLocalReturnUrl(string? returnUrl) =>
+        !string.IsNullOrWhiteSpace(returnUrl)
+        && returnUrl.StartsWith("/", StringComparison.Ordinal)
+        && !returnUrl.StartsWith("//", StringComparison.Ordinal)
+        && !returnUrl.Contains('\\')
+        && !returnUrl.Any(char.IsControl)
+            ? returnUrl
+            : "/onboarding";
 }

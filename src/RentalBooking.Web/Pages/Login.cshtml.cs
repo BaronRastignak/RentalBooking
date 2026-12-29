@@ -1,24 +1,32 @@
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
+using Microsoft.AspNetCore.WebUtilities;
 
 namespace RentalBooking.Web.Pages;
 
-/// <summary>Предоставляет данные для формы подтверждения телефона на странице входа.</summary>
-/// <param name="configuration">Конфигурация приложения, определяющая доступность деморежима.</param>
-public sealed class LoginModel(IConfiguration configuration) : PageModel
+/// <summary>Предоставляет перенаправление с отдельного адреса входа к общему модальному окну.</summary>
+public sealed class LoginModel : PageModel
 {
-    /// <summary>Возвращает идентификатор проверяемого сеанса, если он задан.</summary>
-    public string? ChallengeId { get; private set; }
-    
-    /// <summary>Возвращает код ошибки для локализации на странице входа, если он задан.</summary>
-    public string? Error { get; private set; }
-    
-    /// <summary>Показывает, включён ли явно настроенный деморежим.</summary>
-    public bool DemoModeEnabled => configuration.GetValue("DemoMode:Enabled", false);
-
-    /// <summary>Загружает сведения о проверочном сеансе и ошибке из строки запроса.</summary>
-    public void OnGet()
+    /// <summary>Перенаправляет прямой переход к модальному диалогу входа в основном макете.</summary>
+    /// <returns>Перенаправление на главную страницу с параметрами диалога.</returns>
+    public IActionResult OnGet()
     {
-        ChallengeId = Request.Query["challenge"];
-        Error = Request.Query["error"];
+        var query = new Dictionary<string, string?>
+        {
+            ["dialog"] = "login",
+            ["returnUrl"] = Request.Query["returnUrl"].ToString()
+        };
+
+        if (!string.IsNullOrWhiteSpace(Request.Query["challenge"]))
+        {
+            query["challenge"] = Request.Query["challenge"].ToString();
+        }
+
+        if (!string.IsNullOrWhiteSpace(Request.Query["error"]))
+        {
+            query["error"] = Request.Query["error"].ToString();
+        }
+
+        return Redirect(QueryHelpers.AddQueryString("/", query));
     }
 }

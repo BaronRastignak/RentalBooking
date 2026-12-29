@@ -23,6 +23,7 @@
   <data name="login.requiredMessage" xml:space="preserve"><value>Войдите, чтобы управлять компаниями и залами.</value></data>
   <data name="login.codeInvalid" xml:space="preserve"><value>Код неверный или срок его действия истёк. Запросите новый код.</value></data>
   <data name="login.deliveryUnavailable" xml:space="preserve"><value>Отправка SMS не настроена.</value></data>
+  <data name="logout.confirmation" xml:space="preserve"><value>Вы действительно хотите выйти из учётной записи?</value></data>
   <data name="phone.invalid" xml:space="preserve"><value>Введите корректный номер телефона.</value></data>
   <data name="phone.rateLimited" xml:space="preserve"><value>Слишком много запросов кода. Попробуйте позже.</value></data>
   <data name="businesses.title" xml:space="preserve"><value>Компании</value></data>

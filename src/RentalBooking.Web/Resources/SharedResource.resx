@@ -23,6 +23,7 @@
   <data name="login.requiredMessage" xml:space="preserve"><value>Sign in to manage your businesses and rooms.</value></data>
   <data name="login.codeInvalid" xml:space="preserve"><value>The code is invalid or expired. Request a new one.</value></data>
   <data name="login.deliveryUnavailable" xml:space="preserve"><value>Phone delivery is not configured.</value></data>
+  <data name="logout.confirmation" xml:space="preserve"><value>Are you sure you want to sign out?</value></data>
   <data name="phone.invalid" xml:space="preserve"><value>Enter a valid phone number.</value></data>
   <data name="phone.rateLimited" xml:space="preserve"><value>Too many code requests. Try again later.</value></data>
   <data name="businesses.title" xml:space="preserve"><value>Businesses</value></data>
