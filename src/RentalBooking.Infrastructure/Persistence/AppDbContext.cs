@@ -163,6 +163,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
             entity.Property(booking => booking.PriceCurrency).HasMaxLength(3);
             entity.Property(booking => booking.Version).IsConcurrencyToken();
             entity.HasIndex(booking => new { booking.BusinessId, booking.IdempotencyKey }).IsUnique();
+            entity.HasIndex(booking => booking.ClientUserId);
             entity.HasIndex(booking => new { booking.BusinessId, booking.RoomId, booking.StartUtc, booking.EndUtc });
             entity.HasOne<RoomEntity>()
                 .WithMany()
@@ -172,6 +173,10 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
             entity.HasOne<UserEntity>()
                 .WithMany()
                 .HasForeignKey(booking => booking.CreatedByUserId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<UserEntity>()
+                .WithMany()
+                .HasForeignKey(booking => booking.ClientUserId)
                 .OnDelete(DeleteBehavior.Restrict);
             entity.HasMany(booking => booking.PriceSegments)
                 .WithOne(segment => segment.Booking)

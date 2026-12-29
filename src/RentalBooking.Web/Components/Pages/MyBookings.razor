@@ -1,0 +1,112 @@
+@page "/my-bookings"
+@attribute [Authorize]
+@inject AuthenticationStateProvider AuthenticationStateProvider
+@inject BookingService BookingService
+@inject NavigationManager NavigationManager
+@inject IStringLocalizer<SharedResource> Text
+
+<PageTitle>@Text["customerBookings.title"] - @Text["app.title"]</PageTitle>
+
+<div class="container py-4">
+    <h1>@Text["customerBookings.title"]</h1>
+    <p>@Text["customerBookings.description"]</p>
+    @if (!string.IsNullOrWhiteSpace(_error))
+    {
+        <div class="alert alert-warning" role="alert">@Text[_error]</div>
+    }
+    @if (_bookings.Count == 0)
+    {
+        <p>@Text["customerBookings.empty"]</p>
+    }
+    else
+    {
+        <div class="row g-3">
+            @foreach (var booking in _bookings)
+            {
+                var timeZone = TimeZoneInfo.FindSystemTimeZoneById(booking.BusinessTimeZoneId);
+                var localStart = TimeZoneInfo.ConvertTime(booking.StartUtc, timeZone);
+                var localEnd = TimeZoneInfo.ConvertTime(booking.EndUtc, timeZone);
+                <div class="col-12 col-xl-6">
+                    <article class="card h-100" data-testid="customer-booking" data-booking-id="@booking.Id">
+                        <div class="card-body">
+                            <h2 class="h5">@booking.BusinessName — @booking.RoomName</h2>
+                            <p>@localStart.ToString("g", CultureInfo.CurrentCulture)–@localEnd.ToString(localStart.Date == localEnd.Date ? "t" : "g", CultureInfo.CurrentCulture)</p>
+                            <p>
+                                <span>@Text["booking.status." + booking.Status.ToString().ToLowerInvariant()]</span>
+                                @if (booking.TotalPrice is not null)
+                                {
+                                    <span> · @booking.TotalPrice.Value.ToString("N2", CultureInfo.CurrentCulture) @booking.PriceCurrency</span>
+                                }
+                            </p>
+                            <a class="btn btn-outline-secondary" href="/b/@booking.BusinessSlug">@Text["customerBookings.businessLink"]</a>
+                            @if (booking.Status != BookingStatus.Cancelled)
+                            {
+                                <button class="btn btn-outline-danger ms-2" type="button" data-testid="customer-cancel" disabled="@_isBusy" @onclick="() => CancelBookingAsync(booking)">@Text["booking.cancel"]</button>
+                            }
+                        </div>
+                    </article>
+                </div>
+            }
+        </div>
+    }
+</div>
+
+@code {
+    /// <summary>Хранит принадлежащие текущему пользователю брони из всех компаний.</summary>
+    private readonly List<CustomerBookingSummary> _bookings = [];
+
+    /// <summary>Хранит идентификатор пользователя из доверенного principal.</summary>
+    private Guid _userId;
+
+    /// <summary>Показывает, выполняется ли загрузка или отмена.</summary>
+    private bool _isBusy;
+
+    /// <summary>Хранит код локализуемой ошибки.</summary>
+    private string? _error;
+
+    /// <inheritdoc />
+    protected override async Task OnInitializedAsync()
+    {
+        var state = await AuthenticationStateProvider.GetAuthenticationStateAsync();
+        if (!Guid.TryParse(state.User.FindFirstValue(ClaimTypes.NameIdentifier), out _userId))
+        {
+            NavigationManager.NavigateTo("/login?returnUrl=%2Fmy-bookings", forceLoad: true);
+            return;
+        }
+
+        await LoadBookingsAsync();
+    }
+
+    /// <summary>Загружает список, ограниченный идентификатором текущего клиента.</summary>
+    private async Task LoadBookingsAsync()
+    {
+        _bookings.Clear();
+        _bookings.AddRange(await BookingService.GetCustomerBookingsAsync(_userId));
+    }
+
+    /// <summary>Отменяет выбранную собственную бронь и обновляет её статус в кабинете.</summary>
+    /// <param name="booking">Бронь из серверного списка текущего клиента.</param>
+    private async Task CancelBookingAsync(CustomerBookingSummary booking)
+    {
+        _isBusy = true;
+        _error = null;
+        try
+        {
+            await BookingService.CancelCustomerAsync(_userId, new CancelCustomerBookingCommand(booking.Id, booking.Version));
+            await LoadBookingsAsync();
+        }
+        catch (BusinessAccessDeniedException)
+        {
+            _error = "businesses.accessDenied";
+        }
+        catch (BookingConflictException exception)
+        {
+            _error = exception.Code;
+            await LoadBookingsAsync();
+        }
+        finally
+        {
+            _isBusy = false;
+        }
+    }
+}

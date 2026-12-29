@@ -139,6 +139,23 @@
   <data name="pricing.versionConflict" xml:space="preserve"><value>These tariffs changed elsewhere. Reload the current version before saving.</value></data>
   <data name="pricing.versionInvalid" xml:space="preserve"><value>The tariff version is invalid.</value></data>
   <data name="pricing.ruleTimeInvalid" xml:space="preserve"><value>Enter valid tariff times to the nearest minute.</value></data>
+  <data name="nav.customerBookings" xml:space="preserve"><value>My bookings</value></data>
+  <data name="customerBookings.title" xml:space="preserve"><value>My bookings</value></data>
+  <data name="customerBookings.description" xml:space="preserve"><value>Your bookings across businesses are collected in one place.</value></data>
+  <data name="customerBookings.empty" xml:space="preserve"><value>You do not have any bookings yet.</value></data>
+  <data name="customerBookings.businessLink" xml:space="preserve"><value>Open business page</value></data>
+  <data name="public.title" xml:space="preserve"><value>Public booking page</value></data>
+  <data name="public.description" xml:space="preserve"><value>Choose a room and time, review the price, and confirm your booking.</value></data>
+  <data name="public.date" xml:space="preserve"><value>Availability date</value></data>
+  <data name="public.availability" xml:space="preserve"><value>Rooms and busy intervals</value></data>
+  <data name="public.noRooms" xml:space="preserve"><value>There are no active rooms available for booking.</value></data>
+  <data name="public.noBusyIntervals" xml:space="preserve"><value>No busy intervals.</value></data>
+  <data name="public.busyIntervals" xml:space="preserve"><value>Busy:</value></data>
+  <data name="public.createBooking" xml:space="preserve"><value>Book a room</value></data>
+  <data name="public.chooseRoom" xml:space="preserve"><value>Choose a room</value></data>
+  <data name="public.bookingCreated" xml:space="preserve"><value>Booking created and available in your account.</value></data>
+  <data name="public.businessNotFound" xml:space="preserve"><value>The public business page was not found.</value></data>
+  <data name="common.loading" xml:space="preserve"><value>Loading…</value></data>
   <data name="notFound.title" xml:space="preserve"><value>Page not found</value></data>
   <data name="notFound.message" xml:space="preserve"><value>The requested page does not exist.</value></data>
 </root>

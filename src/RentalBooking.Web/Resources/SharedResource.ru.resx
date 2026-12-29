@@ -139,6 +139,23 @@
   <data name="pricing.versionConflict" xml:space="preserve"><value>Тарифы изменились. Загрузите актуальную версию перед сохранением.</value></data>
   <data name="pricing.versionInvalid" xml:space="preserve"><value>Версия тарифа некорректна.</value></data>
   <data name="pricing.ruleTimeInvalid" xml:space="preserve"><value>Укажите корректные границы тарифного интервала с точностью до минуты.</value></data>
+  <data name="nav.customerBookings" xml:space="preserve"><value>Мои бронирования</value></data>
+  <data name="customerBookings.title" xml:space="preserve"><value>Мои бронирования</value></data>
+  <data name="customerBookings.description" xml:space="preserve"><value>Ваши бронирования в разных компаниях собраны в одном месте.</value></data>
+  <data name="customerBookings.empty" xml:space="preserve"><value>У вас пока нет бронирований.</value></data>
+  <data name="customerBookings.businessLink" xml:space="preserve"><value>Открыть страницу компании</value></data>
+  <data name="public.title" xml:space="preserve"><value>Публичная страница бронирования</value></data>
+  <data name="public.description" xml:space="preserve"><value>Выберите зал и время, проверьте стоимость и подтвердите бронирование.</value></data>
+  <data name="public.date" xml:space="preserve"><value>Дата доступности</value></data>
+  <data name="public.availability" xml:space="preserve"><value>Залы и занятые интервалы</value></data>
+  <data name="public.noRooms" xml:space="preserve"><value>Сейчас нет активных залов для бронирования.</value></data>
+  <data name="public.noBusyIntervals" xml:space="preserve"><value>Занятых интервалов нет.</value></data>
+  <data name="public.busyIntervals" xml:space="preserve"><value>Занято:</value></data>
+  <data name="public.createBooking" xml:space="preserve"><value>Забронировать зал</value></data>
+  <data name="public.chooseRoom" xml:space="preserve"><value>Выберите зал</value></data>
+  <data name="public.bookingCreated" xml:space="preserve"><value>Бронирование создано и доступно в личном кабинете.</value></data>
+  <data name="public.businessNotFound" xml:space="preserve"><value>Публичная страница компании не найдена.</value></data>
+  <data name="common.loading" xml:space="preserve"><value>Загрузка…</value></data>
   <data name="notFound.title" xml:space="preserve"><value>Страница не найдена</value></data>
   <data name="notFound.message" xml:space="preserve"><value>Запрошенная страница не существует.</value></data>
 </root>
