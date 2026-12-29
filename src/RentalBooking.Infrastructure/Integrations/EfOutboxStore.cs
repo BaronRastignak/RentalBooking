@@ -1,3 +1,4 @@
+using EntityFrameworkCore.Locking;
 using Microsoft.EntityFrameworkCore;
 using RentalBooking.Core.Businesses;
 using RentalBooking.Core.Integrations;
@@ -77,20 +78,20 @@ public sealed class EfOutboxStore(IDbContextFactory<AppDbContext> contextFactory
 
         await using var context = await contextFactory.CreateDbContextAsync(cancellationToken);
         await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
-        List<OutboxMessageEntity> messages = await context.OutboxMessages.FromSqlInterpolated($"""
-                                                                                               SELECT * FROM "outbox_messages" AS message
-                                                                                               WHERE ((message."Status" = 'Pending' AND message."AvailableAtUtc" <= {nowUtc})
-                                                                                                   OR (message."Status" = 'Processing' AND message."LeaseUntilUtc" <= {nowUtc}))
-                                                                                                 AND NOT EXISTS (
-                                                                                                   SELECT 1 FROM "outbox_messages" AS earlier
-                                                                                                   WHERE earlier."BusinessId" = message."BusinessId"
-                                                                                                     AND earlier."BookingId" = message."BookingId"
-                                                                                                     AND earlier."BookingVersion" < message."BookingVersion"
-                                                                                                     AND earlier."Status" <> 'Delivered')
-                                                                                               ORDER BY message."AvailableAtUtc", message."OccurredAtUtc", message."EventId"
-                                                                                               LIMIT {batchSize}
-                                                                                               FOR UPDATE SKIP LOCKED
-                                                                                               """)
+        List<OutboxMessageEntity> messages = await context.OutboxMessages
+            .Where(message =>
+                (message.Status == OutboxDeliveryStatus.Pending && message.AvailableAtUtc <= nowUtc) ||
+                (message.Status == OutboxDeliveryStatus.Processing && message.LeaseUntilUtc <= nowUtc))
+            .Where(message => !context.OutboxMessages.Any(earlier =>
+                earlier.BusinessId == message.BusinessId &&
+                earlier.BookingId == message.BookingId &&
+                earlier.BookingVersion < message.BookingVersion &&
+                earlier.Status != OutboxDeliveryStatus.Delivered))
+            .OrderBy(message => message.AvailableAtUtc)
+            .ThenBy(message => message.OccurredAtUtc)
+            .ThenBy(message => message.EventId)
+            .Take(batchSize)
+            .ForUpdate(LockBehavior.SkipLocked)
             .ToListAsync(cancellationToken);
 
         foreach (var message in messages)
