@@ -1,3 +1,4 @@
+using EntityFrameworkCore.Locking.PostgreSQL;
 using Microsoft.EntityFrameworkCore;
 using RentalBooking.Core.Bookings;
 
@@ -24,6 +25,13 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
 
     /// <summary>Возвращает набор бронирований.</summary>
     public DbSet<BookingEntity> Bookings => Set<BookingEntity>();
+
+    /// <summary>Включает поддержку блокировок строк PostgreSQL для всех фабрик контекста.</summary>
+    /// <param name="optionsBuilder">Параметры контекста базы данных.</param>
+    protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
+    {
+        optionsBuilder.UseLocking();
+    }
 
     /// <summary>Настраивает имена таблиц, индексы, связи и ограничение интервалов расписания.</summary>
     /// <param name="modelBuilder"><see cref="ModelBuilder"/> модели EF Core.</param>

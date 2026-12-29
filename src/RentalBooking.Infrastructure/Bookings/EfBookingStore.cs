@@ -1,3 +1,4 @@
+using EntityFrameworkCore.Locking;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using RentalBooking.Core.Bookings;
@@ -300,8 +301,10 @@ public sealed class EfBookingStore(IDbContextFactory<AppDbContext> contextFactor
         HashSet<Guid> locked = [];
         foreach (var roomId in roomIds.Distinct().Order())
         {
-            Guid rowId = await context.Database.SqlQuery<Guid>(
-                    $"SELECT \"Id\" AS \"Value\" FROM \"rooms\" WHERE \"BusinessId\" = {businessId} AND \"Id\" = {roomId} FOR UPDATE")
+            Guid rowId = await context.Rooms.AsNoTracking()
+                .Where(room => room.BusinessId == businessId && room.Id == roomId)
+                .ForUpdate()
+                .Select(room => room.Id)
                 .SingleOrDefaultAsync(cancellationToken);
             if (rowId != Guid.Empty)
             {
@@ -322,10 +325,14 @@ public sealed class EfBookingStore(IDbContextFactory<AppDbContext> contextFactor
         AppDbContext context,
         Guid businessId,
         Guid bookingId,
-        CancellationToken cancellationToken) =>
-        context.Database.SqlQuery<Guid>(
-                $"SELECT \"Id\" AS \"Value\" FROM \"bookings\" WHERE \"BusinessId\" = {businessId} AND \"Id\" = {bookingId} FOR UPDATE")
+        CancellationToken cancellationToken)
+    {
+        return context.Bookings.AsNoTracking()
+            .Where(booking => booking.BusinessId == businessId && booking.Id == bookingId)
+            .ForUpdate()
+            .Select(booking => booking.Id)
             .SingleOrDefaultAsync(cancellationToken);
+    }
 
     /// <summary>Загружает семидневное расписание зала из текущей транзакции.</summary>
     /// <param name="context">Контекст базы данных.</param>

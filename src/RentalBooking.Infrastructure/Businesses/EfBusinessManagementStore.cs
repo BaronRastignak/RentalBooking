@@ -1,3 +1,4 @@
+using EntityFrameworkCore.Locking;
 using Microsoft.EntityFrameworkCore;
 using RentalBooking.Core.Bookings;
 using RentalBooking.Core.Businesses;
@@ -265,8 +266,10 @@ public sealed class EfBusinessManagementStore(IDbContextFactory<AppDbContext> co
         Guid roomId,
         CancellationToken cancellationToken)
     {
-        return context.Database.SqlQuery<Guid>(
-                $"SELECT \"Id\" AS \"Value\" FROM \"rooms\" WHERE \"BusinessId\" = {businessId} AND \"Id\" = {roomId} FOR UPDATE")
+        return context.Rooms.AsNoTracking()
+            .Where(room => room.BusinessId == businessId && room.Id == roomId)
+            .ForUpdate()
+            .Select(room => room.Id)
             .SingleOrDefaultAsync(cancellationToken);
     }
 
