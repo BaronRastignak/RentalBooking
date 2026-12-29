@@ -29,6 +29,8 @@ services:
       DemoMode__Enabled: "true"
       Web__RequireHttps: "false"
       Authentication__SecureCookies: "false"
+      Integrations__DemoConnections__StudioOneSecret: ${INBOUND_STUDIO_ONE_SECRET:?Set INBOUND_STUDIO_ONE_SECRET before starting Compose}
+      Integrations__DemoConnections__StudioTwoSecret: ${INBOUND_STUDIO_TWO_SECRET:?Set INBOUND_STUDIO_TWO_SECRET before starting Compose}
     ports:
       - "127.0.0.1:8080:8080"
     healthcheck:
@@ -52,6 +54,7 @@ services:
       ASPNETCORE_ENVIRONMENT: Development
       ASPNETCORE_URLS: http://+:8080
       ConnectionStrings__Database: Host=database;Port=5432;Database=rental_booking;Username=rental_booking;Pooling=true
+      Integrations__ApiBaseUrl: http://web:8080
       Integrations__Secret: ${INTEGRATION_SECRET:?Set INTEGRATION_SECRET before starting Compose}
     ports:
       - "127.0.0.1:8081:8080"

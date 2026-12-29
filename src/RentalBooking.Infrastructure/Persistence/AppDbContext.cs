@@ -42,6 +42,12 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
     /// <summary>Возвращает сохранённые события, принятые демонстрационным получателем.</summary>
     public DbSet<ExternalDemoEventEntity> ExternalDemoEvents => Set<ExternalDemoEventEntity>();
 
+    /// <summary>Возвращает tenant-bound секреты внешних интеграционных подключений.</summary>
+    public DbSet<IntegrationConnectionEntity> IntegrationConnections => Set<IntegrationConnectionEntity>();
+
+    /// <summary>Возвращает атомарно обработанные входящие интеграционные события.</summary>
+    public DbSet<IntegrationInboxMessageEntity> IntegrationInboxMessages => Set<IntegrationInboxMessageEntity>();
+
     /// <summary>Включает поддержку блокировок строк PostgreSQL для всех фабрик контекста.</summary>
     /// <param name="optionsBuilder">Параметры контекста базы данных.</param>
     protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
@@ -224,6 +230,34 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
             entity.Property(item => item.EventJson).HasColumnType("jsonb").IsRequired();
             entity.Property(item => item.ContentHash).HasMaxLength(32).IsRequired();
             entity.HasIndex(item => item.ReceivedAtUtc);
+        });
+
+        modelBuilder.Entity<IntegrationConnectionEntity>(entity =>
+        {
+            entity.ToTable("integration_connections");
+            entity.HasKey(connection => connection.Id);
+            entity.Property(connection => connection.Name).HasMaxLength(80).IsRequired();
+            entity.Property(connection => connection.SecretHash).HasMaxLength(64).IsRequired();
+            entity.HasIndex(connection => connection.SecretHash).IsUnique();
+            entity.HasIndex(connection => new { connection.BusinessId, connection.Name }).IsUnique();
+            entity.HasOne<BusinessEntity>()
+                .WithMany()
+                .HasForeignKey(connection => connection.BusinessId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<IntegrationInboxMessageEntity>(entity =>
+        {
+            entity.ToTable("integration_inbox_messages");
+            entity.HasKey(message => new { message.IntegrationConnectionId, message.EventId });
+            entity.Property(message => message.EventJson).HasColumnType("jsonb").IsRequired();
+            entity.Property(message => message.ContentHash).HasMaxLength(64).IsRequired();
+            entity.Property(message => message.ResultJson).HasColumnType("jsonb");
+            entity.HasIndex(message => message.ReceivedAtUtc);
+            entity.HasOne<IntegrationConnectionEntity>()
+                .WithMany()
+                .HasForeignKey(message => message.IntegrationConnectionId)
+                .OnDelete(DeleteBehavior.Cascade);
         });
     }
 }

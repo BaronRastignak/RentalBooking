@@ -248,3 +248,41 @@ public sealed class ExternalDemoEventEntity
     /// <summary>Возвращает или задаёт момент первого приёма в UTC.</summary>
     public DateTimeOffset ReceivedAtUtc { get; set; }
 }
+
+/// <summary>Хранит tenant-bound интеграционное подключение без открытого секрета.</summary>
+public sealed class IntegrationConnectionEntity
+{
+    /// <summary>Возвращает или задаёт идентификатор подключения.</summary>
+    public Guid Id { get; set; }
+    /// <summary>Возвращает или задаёт идентификатор компании-владельца подключения.</summary>
+    public Guid BusinessId { get; set; }
+    /// <summary>Возвращает или задаёт имя подключения.</summary>
+    public required string Name { get; set; }
+    /// <summary>Возвращает или задаёт SHA-256-хеш случайного секрета в шестнадцатеричном виде.</summary>
+    public required string SecretHash { get; set; }
+    /// <summary>Возвращает или задаёт признак разрешённой аутентификации подключения.</summary>
+    public bool IsEnabled { get; set; } = true;
+    /// <summary>Возвращает или задаёт момент создания подключения в UTC.</summary>
+    public DateTimeOffset CreatedAtUtc { get; set; }
+}
+
+/// <summary>Хранит входное событие, его содержимое и результат атомарной обработки.</summary>
+public sealed class IntegrationInboxMessageEntity
+{
+    /// <summary>Возвращает или задаёт идентификатор подключения-источника.</summary>
+    public Guid IntegrationConnectionId { get; set; }
+    /// <summary>Возвращает или задаёт идентификатор события в пределах подключения.</summary>
+    public Guid EventId { get; set; }
+    /// <summary>Возвращает или задаёт идентификатор целевой брони.</summary>
+    public Guid BookingId { get; set; }
+    /// <summary>Возвращает или задаёт нормализованный исходный JSON события.</summary>
+    public required string EventJson { get; set; }
+    /// <summary>Возвращает или задаёт SHA-256-хеш нормализованного события.</summary>
+    public required string ContentHash { get; set; }
+    /// <summary>Возвращает или задаёт сохранённый JSON-результат успешной обработки.</summary>
+    public string? ResultJson { get; set; }
+    /// <summary>Возвращает или задаёт момент первого приёма события в UTC.</summary>
+    public DateTimeOffset ReceivedAtUtc { get; set; }
+    /// <summary>Возвращает или задаёт момент атомарного завершения обработки в UTC.</summary>
+    public DateTimeOffset? ProcessedAtUtc { get; set; }
+}

@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Localization;
 using RentalBooking.Core.Identity;
@@ -12,6 +13,18 @@ using Microsoft.EntityFrameworkCore;
 var builder = WebApplication.CreateBuilder(args);
 var demoModeEnabled = builder.Configuration.GetValue("DemoMode:Enabled", false);
 var secureCookies = builder.Configuration.GetValue("Authentication:SecureCookies", true);
+var integrationSecrets = new Dictionary<string, string>(StringComparer.Ordinal);
+var studioOneSecret = builder.Configuration["Integrations:DemoConnections:StudioOneSecret"];
+var studioTwoSecret = builder.Configuration["Integrations:DemoConnections:StudioTwoSecret"];
+if (!string.IsNullOrWhiteSpace(studioOneSecret))
+{
+    integrationSecrets.Add("demo-studio-one", studioOneSecret);
+}
+
+if (!string.IsNullOrWhiteSpace(studioTwoSecret))
+{
+    integrationSecrets.Add("demo-studio-two", studioTwoSecret);
+}
 
 builder.Services.AddLocalization(options => options.ResourcesPath = "Resources");
 builder.Services.Configure<RequestLocalizationOptions>(options =>
@@ -39,6 +52,8 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
         options.LoginPath = "/login";
     });
 builder.Services.AddAuthorization();
+builder.Services.ConfigureHttpJsonOptions(options =>
+    options.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 builder.Services.AddCascadingAuthenticationState();
 builder.Services.AddRazorPages();
 builder.Services.AddAntiforgery(options =>
@@ -84,7 +99,7 @@ await using (var scope = app.Services.CreateAsyncScope())
     var contextFactory = scope.ServiceProvider.GetRequiredService<IDbContextFactory<AppDbContext>>();
     await using var context = await contextFactory.CreateDbContextAsync();
     await context.Database.MigrateAsync();
-    await DemoDataSeeder.SeedAsync(contextFactory, demoModeEnabled);
+    await DemoDataSeeder.SeedAsync(contextFactory, demoModeEnabled, integrationSecrets);
 }
 
 app.MapGet("/health/live", () => Results.Ok(new { status = "ok" })).AllowAnonymous();
@@ -105,6 +120,7 @@ app.MapGet("/health/ready", async (IDbContextFactory<AppDbContext> contextFactor
 
 app.MapAuthEndpoints();
 app.MapLocalizationEndpoints();
+app.MapIntegrationEndpoints();
 app.MapRazorPages();
 app.MapStaticAssets();
 app.MapRazorComponents<App>()
