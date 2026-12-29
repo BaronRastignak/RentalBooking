@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="title" xml:space="preserve"><value>Имитатор webhook бронирований</value></data>
+  <data name="description" xml:space="preserve"><value>События сохраняются один раз по идентификатору. Настройте временные ошибки, чтобы увидеть повторы worker.</value></data>
+  <data name="failCount" xml:space="preserve"><value>Отклонить следующие N webhook-запросов</value></data>
+  <data name="setFailures" xml:space="preserve"><value>Задать ошибки</value></data>
+  <data name="remaining" xml:space="preserve"><value>Осталось временных ошибок</value></data>
+  <data name="journal" xml:space="preserve"><value>Журнал принятых событий</value></data>
+  <data name="eventId" xml:space="preserve"><value>Идентификатор события</value></data>
+  <data name="eventType" xml:space="preserve"><value>Тип</value></data>
+  <data name="booking" xml:space="preserve"><value>Бронирование</value></data>
+  <data name="version" xml:space="preserve"><value>Версия</value></data>
+  <data name="receivedUtc" xml:space="preserve"><value>Получено (UTC)</value></data>
+</root>

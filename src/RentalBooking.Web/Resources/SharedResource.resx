@@ -158,4 +158,18 @@
   <data name="common.loading" xml:space="preserve"><value>Loading…</value></data>
   <data name="notFound.title" xml:space="preserve"><value>Page not found</value></data>
   <data name="notFound.message" xml:space="preserve"><value>The requested page does not exist.</value></data>
+  <data name="integration.title" xml:space="preserve"><value>Integrations</value></data>
+  <data name="integration.description" xml:space="preserve"><value>Booking events are delivered at least once; the receiver deduplicates them by event ID.</value></data>
+  <data name="integration.empty" xml:space="preserve"><value>No booking events have been produced for this business.</value></data>
+  <data name="integration.event" xml:space="preserve"><value>Event</value></data>
+  <data name="integration.booking" xml:space="preserve"><value>Booking / version</value></data>
+  <data name="integration.status" xml:space="preserve"><value>Delivery status</value></data>
+  <data name="integration.status.Pending" xml:space="preserve"><value>Pending</value></data>
+  <data name="integration.status.Processing" xml:space="preserve"><value>Processing</value></data>
+  <data name="integration.status.Delivered" xml:space="preserve"><value>Delivered</value></data>
+  <data name="integration.status.DeadLetter" xml:space="preserve"><value>Dead letter</value></data>
+  <data name="integration.attempts" xml:space="preserve"><value>Attempts</value></data>
+  <data name="integration.occurred" xml:space="preserve"><value>Created (UTC)</value></data>
+  <data name="integration.error" xml:space="preserve"><value>Last error</value></data>
+  <data name="integration.retry" xml:space="preserve"><value>Retry delivery</value></data>
 </root>

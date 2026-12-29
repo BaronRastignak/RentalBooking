@@ -12,6 +12,9 @@ public sealed class PostgreSqlFixture : IAsyncLifetime
         .Build();
     private ServiceProvider? _services;
 
+    /// <summary>Возвращает строку подключения к временному PostgreSQL этой фикстуры.</summary>
+    public string ConnectionString => _container.GetConnectionString();
+
     /// <summary>Возвращает фабрику контекстов, инициализированную для контейнера PostgreSQL этой фикстуры.</summary>
     /// <exception cref="InvalidOperationException">Фикстура ещё не инициализирована.</exception>
     public IDbContextFactory<AppDbContext> ContextFactory =>
@@ -23,7 +26,7 @@ public sealed class PostgreSqlFixture : IAsyncLifetime
     {
         await _container.StartAsync();
         _services = new ServiceCollection()
-            .AddDbContextFactory<AppDbContext>(options => options.UseNpgsql(_container.GetConnectionString()))
+            .AddDbContextFactory<AppDbContext>(options => options.UseNpgsql(ConnectionString))
             .BuildServiceProvider();
 
         await using var context = await ContextFactory.CreateDbContextAsync();

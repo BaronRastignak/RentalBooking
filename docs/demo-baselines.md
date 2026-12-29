@@ -1,6 +1,6 @@
-# Четвёртый baseline: публичное бронирование и кабинет клиента
+# Пятый baseline: transactional outbox и доставка событий
 
-## Состав
+## Унаследованный продуктовый baseline
 
 - Blazor Web App с Interactive Server и общими прикладными сценариями в Core.
 - PostgreSQL 17 через Npgsql/EF Core; миграция применяется перед запуском Web.
@@ -23,15 +23,25 @@
 - Кабинет `/my-bookings` отображает бронирования текущего пользователя во всех компаниях и позволяет отменить только собственную запись. Старые административные брони не назначаются автору как клиенту.
 - Изменение формы сбрасывает предложение; конфликт занятого интервала или изменившийся тариф требуют повторного действия и подтверждения цены. Создание использует ключ идемпотентности и те же блокировки, что административный календарь.
 
+## Пятый baseline: интеграционные события
+
+- Создание, перенос и отмена административных и клиентских бронирований добавляют версионированный снимок события в transactional outbox в той же транзакции. Повтор идемпотентного создания не добавляет вторую запись.
+- PostgreSQL worker берёт lease для записи событий через `FOR UPDATE SKIP LOCKED`, использует уникальные fencing-токены, восстанавливает просроченную аренду записей, сохраняет порядок версий брони и переводит исчерпавшие попытки записи в dead-letter.
+- HTTP-доставка использует серверную конфигурацию webhook URL и секрета, таймаут, экспоненциальный backoff с jitter и безопасные диагностические сообщения без URL, секретов и клиентских данных.
+- Отдельный `RentalBooking.ExternalDemo` принимает только известные версии схемы, атомарно дедуплицирует по event ID с SHA-256 сверкой содержимого, сохраняет журнал в PostgreSQL и может имитировать заданное число HTTP 503.
+- `/businesses/{businessId}/integrations` проверяет членство администратора в хранилище, показывает состояние последней доставки и разрешает ручной повтор только dead-letter сообщений этой компании.
+- Приём входящих бизнес-интеграций, публичный integrations API и production-провайдеры остаются вне этого baseline.
+
 ## Запуск через Docker Compose
 
 Требуются Docker Desktop/Docker Engine и Compose plugin. В PowerShell из корня репозитория:
 
 ```powershell
+$env:INTEGRATION_SECRET = [Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(32))
 docker compose up --build --wait
 ```
 
-Web доступен на <http://localhost:8080>; readiness endpoint — `/health/ready`, liveness endpoint — `/health/live`. Compose ожидает готовности PostgreSQL 17, затем приложение применяет EF-миграции и выполняет demo seed.
+Web доступен на <http://localhost:8080>; webhook-имитатор — на <http://localhost:8081>. Readiness endpoint Web — `/health/ready`; Compose ждёт PostgreSQL, применения миграций/seed Web и готовности схемы до запуска интеграционного worker. Порты demo привязаны к loopback, секрет следует создавать заново для каждой локальной среды и не переносить в production-конфигурацию.
 
 Телефоны для входа: `+70000000001` и `+70000000002`; код — `0000`. Демо-профили имеют доступ только к собственной компании. Образ PostgreSQL не публикует порт на хост, а Compose использует `trust` только в изолированной локальной сети для запуска без сохранённых паролей. Не переносите эти настройки в production.
 
@@ -47,6 +57,14 @@ Web доступен на <http://localhost:8080>; readiness endpoint — `/heal
 dotnet tool restore
 dotnet restore RentalBooking.slnx
 dotnet build RentalBooking.slnx --no-restore
+```
+
+EF-проверка модели и миграций запускается с настроенной `ConnectionStrings__Database` (для проверки без подключения достаточно валидной строки подключения):
+
+```powershell
+$env:ConnectionStrings__Database = 'Host=127.0.0.1;Port=5432;Database=rental_booking;Username=rental_booking;Password=design-time'
+dotnet ef migrations has-pending-model-changes --project src\RentalBooking.Infrastructure\RentalBooking.Infrastructure.csproj --startup-project src\RentalBooking.Web\RentalBooking.Web.csproj
+Remove-Item Env:\ConnectionStrings__Database
 ```
 
 Unit tests используют xUnit:
@@ -71,13 +89,26 @@ dotnet test tests\RentalBooking.E2ETests\RentalBooking.E2ETests.csproj --no-buil
 
 Для другого адреса Web задайте переменную `RENTAL_BOOKING_E2E_BASE_URL` перед `dotnet test`.
 
-Только клиентский браузерный сценарий:
+Административная очередь и форма переключателя ExternalDemo проверяются отдельно:
+
+```powershell
+dotnet test tests\RentalBooking.E2ETests\RentalBooking.E2ETests.csproj --filter FullyQualifiedName~AdminIntegrationsPageTest
+dotnet test tests\RentalBooking.E2ETests\RentalBooking.E2ETests.csproj --filter FullyQualifiedName~ExternalDemoFailureSwitchTest
+```
+
+Административная страница очереди проверяется отдельным browser flow `AdminIntegrationsPageTest`; клиентский сценарий можно запускать отдельно:
 
 ```powershell
 dotnet test tests\RentalBooking.E2ETests\RentalBooking.E2ETests.csproj --filter FullyQualifiedName~CustomerBookingFlowTest
 ```
 
-Проверено при реализации baseline: сборка без ошибок, 27 unit-тестов, 22 PostgreSQL-интеграционных теста и 6 Playwright-тестов прошли; `dotnet ef migrations has-pending-model-changes --project src\RentalBooking.Infrastructure\RentalBooking.Infrastructure.csproj --startup-project src\RentalBooking.Web\RentalBooking.Web.csproj` не обнаружил несохранённых изменений модели. Повторный запуск `docker compose up --build --wait` завершился готовностью Web и PostgreSQL без удаления volume.
+### Результаты проверки 2026-12-29
+
+- `dotnet build RentalBooking.slnx --no-restore` — успешно, 0 предупреждений и 0 ошибок; `dotnet ef migrations has-pending-model-changes` — изменений модели после миграции нет.
+- `dotnet test tests\RentalBooking.UnitTests\RentalBooking.UnitTests.csproj` — 29/29; `dotnet test tests\RentalBooking.IntegrationTests\RentalBooking.IntegrationTests.csproj` — 26/26 на Testcontainers PostgreSQL 17.
+- `dotnet test tests\RentalBooking.E2ETests\RentalBooking.E2ETests.csproj --filter FullyQualifiedName~AdminIntegrationsPageTest` и `...ExternalDemoFailureSwitchTest` — оба новых browser flow прошли; `CustomerBookingFlowTest` отдельно прошёл 1/1.
+- Полный исходный Web Playwright-набор (9 тестов, до добавления отдельной формы ExternalDemo) дважды дал 8/9: существующий `CustomerBookingFlowTest` нестабилен в параллельном запуске и один раз проверяет английский текст, пока страница ещё показывает `Loading…`; при отдельном запуске он проходит. Текущие новые browser flows проверены отдельно, существующий тест не менялся; полный набор после добавления ExternalDemo отдельно не перезапускался.
+- `docker compose up --build --wait --detach` — образы всех трёх .NET-процессов собраны, PostgreSQL, Web, ExternalDemo и Worker достигли готовности. Временный smoke test отправил три версии события по порядку; после двух искусственных HTTP 503 первое событие было доставлено на третьей попытке, все три получили `Delivered` и появились в журнале имитатора.
 
 Проверка уязвимостей зависимостей:
 
@@ -89,7 +120,7 @@ dotnet list RentalBooking.slnx package --vulnerable --include-transitive
 
 - `DemoMode:Enabled` по умолчанию выключен; только Compose включает его явно. Без интеграции реального SMS-провайдера отправка кода вне demo-режима недоступна.
 - `Authentication:SecureCookies` и `Web:RequireHttps` по умолчанию включены вне Development. Compose отключает HTTPS и secure-cookie только для локального HTTP demo.
-- Поиск компаний, платежи и интеграционная доставка в этом baseline не реализованы; тарифами и административным календарём управляет только администратор компании.
+- Входящие интеграции, публичный integrations API и production webhook-провайдеры не реализованы; бизнес-операции и просмотр outbox доступны только проверенному администратору компании.
 - Новые брони без полного покрытия тарифом отклоняются; брони предыдущего baseline сохраняются с `null` в полях стоимости, без фиктивной нулевой цены.
 - Тарифный интервал хранится как локальный диапазон минут, исключая конец диапазона `[start, end)`; для одной категории и дня недели PostgreSQL запрещает пересечения с помощью exclusion constraint.
 - Схема расписания хранит день недели и `TimeOnly` локального времени бизнеса; закрытый день имеет пустые времена, обычный интервал требует `открытие < закрытие`, `00:00` может обозначать закрытие в полночь.
