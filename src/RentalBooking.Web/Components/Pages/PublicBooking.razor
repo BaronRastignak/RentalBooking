@@ -468,12 +468,12 @@
             _selectedRoomId = roomId;
         }
 
-        if (query.TryGetValue("start", out var startValue) && DateTime.TryParseExact(startValue, "yyyy-MM-dd'T'HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out var start))
+        if (query.TryGetValue("start", out var startValue) && TryParseLocalDateTime(startValue.ToString(), out var start))
         {
             _startInput = FormatLocalDateTime(start);
         }
 
-        if (query.TryGetValue("end", out var endValue) && DateTime.TryParseExact(endValue, "yyyy-MM-dd'T'HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out var end))
+        if (query.TryGetValue("end", out var endValue) && TryParseLocalDateTime(endValue.ToString(), out var end))
         {
             _endInput = FormatLocalDateTime(end);
         }
@@ -514,8 +514,8 @@
         {
             ["date"] = _selectedDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
             ["room"] = _selectedRoomId?.ToString("D"),
-            ["start"] = _startInput,
-            ["end"] = _endInput,
+            ["start"] = FormatReturnDateTime(_startInput),
+            ["end"] = FormatReturnDateTime(_endInput),
             ["name"] = _clientName,
             ["key"] = _idempotencyKey,
             ["startOffset"] = _startOffsetText,
@@ -523,6 +523,14 @@
             ["tariff"] = _quote?.TariffVersion.ToString(CultureInfo.InvariantCulture)
         };
         return QueryHelpers.AddQueryString($"/b/{Uri.EscapeDataString(BusinessSlug)}", values);
+    }
+
+    /// <summary>Форматирует проверенное местное время для инвариантного адреса возврата.</summary>
+    /// <param name="value">Текущее значение поля местного времени.</param>
+    /// <returns>Значение в формате yyyy-MM-dd'T'HH:mm или пустая строка для некорректного ввода.</returns>
+    private static string FormatReturnDateTime(string value)
+    {
+        return TryParseLocalDateTime(value, out var local) ? FormatLocalDateTime(local) : string.Empty;
     }
 
     /// <summary>Проверяет и разбирает обе местные границы с точностью до минуты.</summary>

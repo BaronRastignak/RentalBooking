@@ -27,7 +27,7 @@
                 var localStart = TimeZoneInfo.ConvertTime(booking.StartUtc, timeZone);
                 var localEnd = TimeZoneInfo.ConvertTime(booking.EndUtc, timeZone);
                 <div class="col-12 col-xl-6">
-                    <article class="card h-100" data-testid="customer-booking" data-booking-id="@booking.Id">
+                    <article class="card h-100" data-testid="customer-booking" data-booking-id="@booking.Id" data-start-utc="@booking.StartUtc.ToUniversalTime().ToString("O", CultureInfo.InvariantCulture)">
                         <div class="card-body">
                             <h2 class="h5">@booking.BusinessName — @booking.RoomName</h2>
                             <p>@localStart.ToString("g", CultureInfo.CurrentCulture)–@localEnd.ToString(localStart.Date == localEnd.Date ? "t" : "g", CultureInfo.CurrentCulture)</p>
@@ -81,7 +81,11 @@
     private async Task LoadBookingsAsync()
     {
         _bookings.Clear();
-        _bookings.AddRange(await BookingService.GetCustomerBookingsAsync(_userId));
+        var now = DateTimeOffset.UtcNow;
+        var bookings = await BookingService.GetCustomerBookingsAsync(_userId);
+        _bookings.AddRange(bookings
+            .Where(booking => booking.StartUtc >= now)
+            .OrderBy(booking => booking.StartUtc));
     }
 
     /// <summary>Отменяет выбранную собственную бронь и обновляет её статус в кабинете.</summary>
