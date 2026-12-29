@@ -4,6 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 using RentalBooking.Core.Businesses;
 using RentalBooking.Core.Bookings;
 using RentalBooking.Core.Identity;
+using RentalBooking.Core.Pricing;
 using RentalBooking.Infrastructure.Bookings;
 using RentalBooking.Infrastructure.Businesses;
 using RentalBooking.Infrastructure.Persistence;
@@ -32,9 +33,12 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddScoped<EfBusinessManagementStore>();
         services.AddScoped<IBusinessManagementStore>(provider => provider.GetRequiredService<EfBusinessManagementStore>());
         services.AddScoped<IUserAccountStore>(provider => provider.GetRequiredService<EfBusinessManagementStore>());
-        services.AddScoped<IBookingStore, EfBookingStore>();
+        services.AddScoped<EfBookingStore>();
+        services.AddScoped<IBookingStore>(provider => provider.GetRequiredService<EfBookingStore>());
+        services.AddScoped<IPricingStore>(provider => provider.GetRequiredService<EfBookingStore>());
         services.AddScoped<BusinessManagementService>();
         services.AddScoped<BookingService>();
+        services.AddScoped<PricingService>();
         services.AddScoped<UserAccountService>();
         return services;
     }

@@ -50,6 +50,10 @@ namespace RentalBooking.Infrastructure.Persistence.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
 
+                    b.Property<string>("PriceCurrency")
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)");
+
                     b.Property<Guid>("RoomId")
                         .HasColumnType("uuid");
 
@@ -61,13 +65,18 @@ namespace RentalBooking.Infrastructure.Persistence.Migrations
                         .HasMaxLength(16)
                         .HasColumnType("character varying(16)");
 
+                    b.Property<long?>("TariffVersion")
+                        .HasColumnType("bigint");
+
+                    b.Property<decimal?>("TotalPrice")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
                     b.Property<long>("Version")
                         .IsConcurrencyToken()
                         .HasColumnType("bigint");
 
                     b.HasKey("Id");
-
-                    b.HasAlternateKey("BusinessId", "Id");
 
                     b.HasIndex("CreatedByUserId");
 
@@ -76,7 +85,54 @@ namespace RentalBooking.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("BusinessId", "RoomId", "StartUtc", "EndUtc");
 
-                    b.ToTable("bookings", (string)null);
+                    b.ToTable("bookings", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_booking_price_snapshot", "(\"TotalPrice\" IS NULL AND \"PriceCurrency\" IS NULL AND \"TariffVersion\" IS NULL) OR (\"TotalPrice\" >= 0 AND \"PriceCurrency\" = 'RUB' AND \"TariffVersion\" > 0)");
+                        });
+                });
+
+            modelBuilder.Entity("RentalBooking.Infrastructure.Persistence.BookingPriceSegmentEntity", b =>
+                {
+                    b.Property<Guid>("BusinessId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("BookingId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Sequence")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(24, 12)
+                        .HasColumnType("numeric(24,12)");
+
+                    b.Property<Guid>("CategoryId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("CategoryName")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)");
+
+                    b.Property<int>("Day")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset>("EndUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<decimal>("HourlyRate")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)");
+
+                    b.Property<DateTimeOffset>("StartUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("BusinessId", "BookingId", "Sequence");
+
+                    b.ToTable("booking_price_segments", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_booking_price_segments_interval_and_amount", "\"EndUtc\" > \"StartUtc\" AND \"HourlyRate\" >= 0 AND \"Amount\" >= 0");
+                        });
                 });
 
             modelBuilder.Entity("RentalBooking.Infrastructure.Persistence.BusinessEntity", b =>
@@ -155,6 +211,12 @@ namespace RentalBooking.Infrastructure.Persistence.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
 
+                    b.Property<long>("TariffVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasDefaultValue(0L);
+
                     b.HasKey("Id");
 
                     b.HasIndex("BusinessId", "IsActive");
@@ -163,6 +225,68 @@ namespace RentalBooking.Infrastructure.Persistence.Migrations
                         .IsUnique();
 
                     b.ToTable("rooms", (string)null);
+                });
+
+            modelBuilder.Entity("RentalBooking.Infrastructure.Persistence.TariffCategoryEntity", b =>
+                {
+                    b.Property<Guid>("BusinessId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("RoomId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("MinimumDurationMinutes")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)");
+
+                    b.HasKey("BusinessId", "RoomId", "Id");
+
+                    b.HasIndex("BusinessId", "RoomId", "MinimumDurationMinutes")
+                        .IsUnique();
+
+                    b.ToTable("tariff_categories", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_tariff_categories_minimum_duration", "\"MinimumDurationMinutes\" >= 0");
+                        });
+                });
+
+            modelBuilder.Entity("RentalBooking.Infrastructure.Persistence.TariffRuleEntity", b =>
+                {
+                    b.Property<Guid>("BusinessId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("RoomId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("CategoryId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Day")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("StartMinute")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("EndMinute")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal>("HourlyRate")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)");
+
+                    b.HasKey("BusinessId", "RoomId", "CategoryId", "Day", "StartMinute");
+
+                    b.ToTable("tariff_rules", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_tariff_rules_interval_and_rate", "\"StartMinute\" >= 0 AND \"StartMinute\" < 1440 AND \"EndMinute\" > \"StartMinute\" AND \"EndMinute\" <= 1440 AND \"HourlyRate\" >= 0");
+                        });
                 });
 
             modelBuilder.Entity("RentalBooking.Infrastructure.Persistence.UserEntity", b =>
@@ -228,6 +352,18 @@ namespace RentalBooking.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("RentalBooking.Infrastructure.Persistence.BookingPriceSegmentEntity", b =>
+                {
+                    b.HasOne("RentalBooking.Infrastructure.Persistence.BookingEntity", "Booking")
+                        .WithMany("PriceSegments")
+                        .HasForeignKey("BusinessId", "BookingId")
+                        .HasPrincipalKey("BusinessId", "Id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Booking");
+                });
+
             modelBuilder.Entity("RentalBooking.Infrastructure.Persistence.BusinessMembershipEntity", b =>
                 {
                     b.HasOne("RentalBooking.Infrastructure.Persistence.BusinessEntity", "Business")
@@ -258,6 +394,27 @@ namespace RentalBooking.Infrastructure.Persistence.Migrations
                     b.Navigation("Business");
                 });
 
+            modelBuilder.Entity("RentalBooking.Infrastructure.Persistence.TariffCategoryEntity", b =>
+                {
+                    b.HasOne("RentalBooking.Infrastructure.Persistence.RoomEntity", null)
+                        .WithMany("TariffCategories")
+                        .HasForeignKey("BusinessId", "RoomId")
+                        .HasPrincipalKey("BusinessId", "Id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("RentalBooking.Infrastructure.Persistence.TariffRuleEntity", b =>
+                {
+                    b.HasOne("RentalBooking.Infrastructure.Persistence.TariffCategoryEntity", "Category")
+                        .WithMany("Rules")
+                        .HasForeignKey("BusinessId", "RoomId", "CategoryId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Category");
+                });
+
             modelBuilder.Entity("RentalBooking.Infrastructure.Persistence.WorkingHoursEntity", b =>
                 {
                     b.HasOne("RentalBooking.Infrastructure.Persistence.RoomEntity", "Room")
@@ -270,6 +427,11 @@ namespace RentalBooking.Infrastructure.Persistence.Migrations
                     b.Navigation("Room");
                 });
 
+            modelBuilder.Entity("RentalBooking.Infrastructure.Persistence.BookingEntity", b =>
+                {
+                    b.Navigation("PriceSegments");
+                });
+
             modelBuilder.Entity("RentalBooking.Infrastructure.Persistence.BusinessEntity", b =>
                 {
                     b.Navigation("Memberships");
@@ -279,7 +441,14 @@ namespace RentalBooking.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("RentalBooking.Infrastructure.Persistence.RoomEntity", b =>
                 {
+                    b.Navigation("TariffCategories");
+
                     b.Navigation("WorkingHours");
+                });
+
+            modelBuilder.Entity("RentalBooking.Infrastructure.Persistence.TariffCategoryEntity", b =>
+                {
+                    b.Navigation("Rules");
                 });
 
             modelBuilder.Entity("RentalBooking.Infrastructure.Persistence.UserEntity", b =>

@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using RentalBooking.Core.Bookings;
 using RentalBooking.Core.Businesses;
 using RentalBooking.Core.Identity;
+using RentalBooking.Core.Pricing;
 using RentalBooking.Infrastructure.Bookings;
 using RentalBooking.Infrastructure.Businesses;
 using RentalBooking.Infrastructure.Persistence;
@@ -72,7 +73,8 @@ public sealed class BookingPersistenceTests(PostgreSqlFixture fixture) : IClassF
             Local(12, 0),
             null,
             null,
-            initial.Version));
+            initial.Version,
+            tenant.TariffVersion));
 
         Assert.Equal(initial.Version + 1, moved.Version);
         var staleException = await Assert.ThrowsAsync<BookingConflictException>(() => service.MoveAsync(
@@ -85,7 +87,8 @@ public sealed class BookingPersistenceTests(PostgreSqlFixture fixture) : IClassF
                 Local(13, 0),
                 null,
                 null,
-                initial.Version)));
+                initial.Version,
+                tenant.TariffVersion)));
         Assert.Equal("booking.versionConflict", staleException.Code);
 
         await service.CancelAsync(
@@ -117,7 +120,8 @@ public sealed class BookingPersistenceTests(PostgreSqlFixture fixture) : IClassF
             Local(12, 0),
             null,
             null,
-            initial.Version);
+            initial.Version,
+            tenant.TariffVersion);
         var secondMove = firstMove with { LocalStart = Local(12, 0), LocalEnd = Local(13, 0) };
 
         var results = await Task.WhenAll(
@@ -168,6 +172,84 @@ public sealed class BookingPersistenceTests(PostgreSqlFixture fixture) : IClassF
             1));
     }
 
+    /// <summary>Сохраняет подтверждённую сумму и сегменты независимо от последующего изменения тарифов.</summary>
+    [Fact]
+    public async Task BookingRetainsPriceSnapshotAfterTariffChange()
+    {
+        var tenant = await CreateTenantAsync();
+        var store = new EfBookingStore(fixture.ContextFactory);
+        var bookingService = new BookingService(store);
+        var pricing = new PricingService(store);
+        var booking = await bookingService.CreateAsync(
+            tenant.UserId,
+            CreateCommand(tenant, "Snapshot client", new TimeOnly(9, 0), new TimeOnly(10, 0)));
+        TariffPlan current = await pricing.GetTariffPlanAsync(tenant.UserId, tenant.Business.Id, tenant.Room.Id);
+
+        TariffPlan updated = await pricing.SaveTariffPlanAsync(
+            tenant.UserId,
+            tenant.Business.Id,
+            tenant.Room.Id,
+            current.Version,
+            current.Categories,
+            CreateTariffRules(Assert.Single(current.Categories).Id, 1200m));
+
+        await using var context = await fixture.ContextFactory.CreateDbContextAsync();
+        var savedBooking = await context.Bookings.SingleAsync(item => item.Id == booking.Id);
+        var savedSegment = await context.BookingPriceSegments.SingleAsync(item => item.BookingId == booking.Id);
+        Assert.Equal(600m, savedBooking.TotalPrice);
+        Assert.Equal(tenant.TariffVersion, savedBooking.TariffVersion);
+        Assert.Equal(600m, savedSegment.HourlyRate);
+        Assert.Equal(1200m, updated.Rules[0].HourlyRate);
+    }
+
+    /// <summary>Сериализует сохранение тарифа и бронирования блокировкой одной и той же строки зала.</summary>
+    [Fact]
+    public async Task ConcurrentTariffChangeCannotCommitAnUnconfirmedPrice()
+    {
+        var tenant = await CreateTenantAsync();
+        var store = new EfBookingStore(fixture.ContextFactory);
+        var bookingService = new BookingService(store);
+        var pricing = new PricingService(store);
+        var command = CreateCommand(tenant, "Concurrent client", new TimeOnly(9, 0), new TimeOnly(10, 0));
+        var createTask = CreateUnlessOfferChangedAsync(bookingService, tenant.UserId, command);
+        var current = await pricing.GetTariffPlanAsync(tenant.UserId, tenant.Business.Id, tenant.Room.Id);
+        Task<TariffPlan> updateTask = pricing.SaveTariffPlanAsync(
+            tenant.UserId,
+            tenant.Business.Id,
+            tenant.Room.Id,
+            current.Version,
+            current.Categories,
+            CreateTariffRules(Assert.Single(current.Categories).Id, 1200m));
+
+        await Task.WhenAll(createTask, updateTask);
+        var created = await createTask;
+        await using var context = await fixture.ContextFactory.CreateDbContextAsync();
+        var persistedBooking = await context.Bookings.SingleOrDefaultAsync(item => item.IdempotencyKey == command.IdempotencyKey);
+        if (created is null)
+        {
+            Assert.Null(persistedBooking);
+        }
+        else
+        {
+            Assert.Equal(600m, persistedBooking?.TotalPrice);
+            Assert.Equal(tenant.TariffVersion, persistedBooking?.TariffVersion);
+        }
+    }
+
+    /// <summary>Не раскрывает тарифный план другому арендатору через клиентский идентификатор зала.</summary>
+    [Fact]
+    public async Task TariffPlanCannotBeReadByAnotherTenant()
+    {
+        var tenant = await CreateTenantAsync();
+        var otherTenant = await CreateTenantAsync();
+        var pricing = new PricingService(new EfBookingStore(fixture.ContextFactory));
+
+        await Assert.ThrowsAsync<BusinessAccessDeniedException>(() => pricing.GetTariffPlanAsync(
+            otherTenant.UserId,
+            tenant.Business.Id,
+            tenant.Room.Id));
+    }
+
     /// <summary>Создаёт независимую тестовую компанию с расписанием зала на каждый день недели.</summary>
     /// <returns>Пользователь-владелец, компания и активный зал.</returns>
     private async Task<TestTenant> CreateTenantAsync()
@@ -180,7 +262,10 @@ public sealed class BookingPersistenceTests(PostgreSqlFixture fixture) : IClassF
         var business = await management.CreateBusinessAsync(userId, $"Booking {Guid.NewGuid():N}", "Europe/Moscow");
         var schedule = WeeklySchedule.Create(CreateOpenSchedule(new TimeOnly(9, 0), new TimeOnly(18, 0)));
         var room = await management.SaveRoomAsync(userId, business.Id, null, "Main room", schedule.Days);
-        return new TestTenant(userId, business, room);
+        var category = new TariffCategory(Guid.NewGuid(), "Часовая", 0);
+        var pricing = new PricingService(new EfBookingStore(fixture.ContextFactory));
+        await pricing.SaveTariffPlanAsync(userId, business.Id, room.Id, 0, [category], CreateTariffRules(category.Id, 600m));
+        return new TestTenant(userId, business, room, 1);
     }
 
     /// <summary>Создаёт команду бронирования на фиксированный понедельник для повторяемых проверок.</summary>
@@ -198,14 +283,31 @@ public sealed class BookingPersistenceTests(PostgreSqlFixture fixture) : IClassF
             new DateTime(2026, 1, 5, end.Hour, end.Minute, 0, DateTimeKind.Unspecified),
             null,
             null,
-            Guid.NewGuid().ToString("N"));
+            Guid.NewGuid().ToString("N"),
+            tenant.TariffVersion);
+
+    /// <summary>Создаёт одинаковое покрытие рабочих часов на всю неделю по заданной ставке.</summary>
+    /// <param name="categoryId">Идентификатор категории тарифа.</param>
+    /// <param name="hourlyRate">Ставка в рублях за час.</param>
+    /// <returns>Семь непрерывных правил тарифа.</returns>
+    private static IReadOnlyList<TariffRule> CreateTariffRules(Guid categoryId, decimal hourlyRate)
+    {
+        return [.. Enum.GetValues<DayOfWeek>().Select(day => new TariffRule(
+            categoryId,
+            day,
+            9 * 60,
+            18 * 60,
+            hourlyRate))];
+    }
 
     /// <summary>Создаёт семь одинаковых открытых интервалов для недельного расписания.</summary>
     /// <param name="opensAt">Локальное время открытия.</param>
     /// <param name="closesAt">Локальное время закрытия.</param>
     /// <returns>Массив рабочих часов по дням недели.</returns>
-    private static DailyWorkingHours[] CreateOpenSchedule(TimeOnly opensAt, TimeOnly closesAt) =>
-        [.. Enum.GetValues<DayOfWeek>().Select(day => new DailyWorkingHours(day, opensAt, closesAt))];
+    private static DailyWorkingHours[] CreateOpenSchedule(TimeOnly opensAt, TimeOnly closesAt)
+    {
+        return [.. Enum.GetValues<DayOfWeek>().Select(day => new DailyWorkingHours(day, opensAt, closesAt))];
+    }
 
     /// <summary>Пытается создать бронь и возвращает <see langword="null"/> только для ожидаемого конфликта интервалов.</summary>
     /// <param name="service">Сценарий бронирования.</param>
@@ -242,6 +344,26 @@ public sealed class BookingPersistenceTests(PostgreSqlFixture fixture) : IClassF
         catch (BookingConflictException)
         {
             return false;
+        }
+    }
+
+    /// <summary>Возвращает null <see langword="null"/> если предложение изменилось до фиксации брони.</summary>
+    /// <param name="service">Сценарий бронирования.</param>
+    /// <param name="userId">Идентификатор администратора.</param>
+    /// <param name="command">Команда с подтверждённой версией тарифа.</param>
+    /// <returns>Созданная бронь или <see langword="null"/> при обязательном повторном подтверждении.</returns>
+    private static async Task<BookingCalendarItem?> CreateUnlessOfferChangedAsync(
+        BookingService service,
+        Guid userId,
+        CreateBookingCommand command)
+    {
+        try
+        {
+            return await service.CreateAsync(userId, command);
+        }
+        catch (PriceConfirmationRequiredException)
+        {
+            return null;
         }
     }
 
@@ -288,5 +410,6 @@ public sealed class BookingPersistenceTests(PostgreSqlFixture fixture) : IClassF
     /// <param name="UserId">Идентификатор администратора.</param>
     /// <param name="Business">Созданная компания.</param>
     /// <param name="Room">Активный зал компании.</param>
-    private sealed record TestTenant(Guid UserId, BusinessSummary Business, RoomSummary Room);
+    /// <param name="TariffVersion">Версия тарифа.</param>
+    private sealed record TestTenant(Guid UserId, BusinessSummary Business, RoomSummary Room, long TariffVersion);
 }

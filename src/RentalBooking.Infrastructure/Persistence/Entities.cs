@@ -62,10 +62,14 @@ public sealed class RoomEntity
     public required string Name { get; set; }
     /// <summary>Возвращает или задаёт признак доступности зала для бронирования.</summary>
     public bool IsActive { get; set; } = true;
+    /// <summary>Возвращает или задаёт версию тарифной сетки зала.</summary>
+    public long TariffVersion { get; set; }
     /// <summary>Возвращает или задаёт связанную ссылку на компанию.</summary>
     public BusinessEntity Business { get; set; } = null!;
     /// <summary>Возвращает или задаёт записи расписания зала.</summary>
     public ICollection<WorkingHoursEntity> WorkingHours { get; set; } = [];
+    /// <summary>Возвращает или задаёт категории тарифа зала.</summary>
+    public ICollection<TariffCategoryEntity> TariffCategories { get; set; } = [];
 }
 
 /// <summary>Представляет сохраняемый локальный интервал работы зала для одного дня недели.</summary>
@@ -83,6 +87,44 @@ public sealed class WorkingHoursEntity
     public TimeOnly? ClosesAt { get; set; }
     /// <summary>Возвращает или задаёт связанную ссылку на зал.</summary>
     public RoomEntity Room { get; set; } = null!;
+}
+
+/// <summary>Представляет сохраняемую категорию тарифа конкретного зала.</summary>
+public sealed class TariffCategoryEntity
+{
+    /// <summary>Возвращает или задаёт идентификатор компании-владельца.</summary>
+    public Guid BusinessId { get; set; }
+    /// <summary>Возвращает или задаёт идентификатор зала.</summary>
+    public Guid RoomId { get; set; }
+    /// <summary>Возвращает или задаёт идентификатор категории.</summary>
+    public Guid Id { get; set; }
+    /// <summary>Возвращает или задаёт название категории.</summary>
+    public required string Name { get; set; }
+    /// <summary>Возвращает или задаёт минимальную длительность в прошедших минутах.</summary>
+    public int MinimumDurationMinutes { get; set; }
+    /// <summary>Возвращает или задаёт связанные правила почасовой ставки.</summary>
+    public ICollection<TariffRuleEntity> Rules { get; set; } = [];
+}
+
+/// <summary>Представляет локальную ставку категории для части дня недели.</summary>
+public sealed class TariffRuleEntity
+{
+    /// <summary>Возвращает или задаёт идентификатор компании-владельца.</summary>
+    public Guid BusinessId { get; set; }
+    /// <summary>Возвращает или задаёт идентификатор зала.</summary>
+    public Guid RoomId { get; set; }
+    /// <summary>Возвращает или задаёт идентификатор категории.</summary>
+    public Guid CategoryId { get; set; }
+    /// <summary>Возвращает или задаёт день недели в локальном времени бизнеса.</summary>
+    public DayOfWeek Day { get; set; }
+    /// <summary>Возвращает или задаёт начало интервала в минутах от локальной полуночи.</summary>
+    public int StartMinute { get; set; }
+    /// <summary>Возвращает или задаёт конец интервала от 1 до 1440 минут (24 часа). Конец не включается в интервал.</summary>
+    public int EndMinute { get; set; }
+    /// <summary>Возвращает или задаёт ставку за час.</summary>
+    public decimal HourlyRate { get; set; }
+    /// <summary>Возвращает или задаёт связанную тарифную категорию.</summary>
+    public TariffCategoryEntity Category { get; set; } = null!;
 }
 
 /// <summary>Представляет сохраняемую бронь, принадлежащую компании и одному из её залов.</summary>
@@ -120,4 +162,39 @@ public sealed class BookingEntity
 
     /// <summary>Возвращает или задаёт момент создания записи в UTC.</summary>
     public DateTimeOffset CreatedAtUtc { get; set; }
+    /// <summary>Возвращает или задаёт сумму подтверждённого предложения; <see langword="null"/> только для старых броней.</summary>
+    public decimal? TotalPrice { get; set; }
+    /// <summary>Возвращает или задаёт валюту подтверждённого предложения.</summary>
+    public string? PriceCurrency { get; set; }
+    /// <summary>Возвращает или задаёт версию тарифа, использованную для снимка цены.</summary>
+    public long? TariffVersion { get; set; }
+    /// <summary>Возвращает или задаёт неизменяемые детали расчёта на момент подтверждения.</summary>
+    public ICollection<BookingPriceSegmentEntity> PriceSegments { get; set; } = [];
+}
+
+/// <summary>Хранит неизменяемую тарифную детализацию одного сегмента бронирования.</summary>
+public sealed class BookingPriceSegmentEntity
+{
+    /// <summary>Возвращает или задаёт идентификатор компании-владельца.</summary>
+    public Guid BusinessId { get; set; }
+    /// <summary>Возвращает или задаёт идентификатор бронирования.</summary>
+    public Guid BookingId { get; set; }
+    /// <summary>Возвращает или задаёт порядковый номер сегмента в снимке.</summary>
+    public int Sequence { get; set; }
+    /// <summary>Возвращает или задаёт начало сегмента в UTC.</summary>
+    public DateTimeOffset StartUtc { get; set; }
+    /// <summary>Возвращает или задаёт конец сегмента в UTC.</summary>
+    public DateTimeOffset EndUtc { get; set; }
+    /// <summary>Возвращает или задаёт идентификатор категории на момент подтверждения.</summary>
+    public Guid CategoryId { get; set; }
+    /// <summary>Возвращает или задаёт название категории на момент подтверждения.</summary>
+    public required string CategoryName { get; set; }
+    /// <summary>Возвращает или задаёт день недели локального сегмента.</summary>
+    public DayOfWeek Day { get; set; }
+    /// <summary>Возвращает или задаёт часовую ставку на момент подтверждения.</summary>
+    public decimal HourlyRate { get; set; }
+    /// <summary>Возвращает или задаёт неокруглённую сумму сегмента.</summary>
+    public decimal Amount { get; set; }
+    /// <summary>Возвращает или задаёт связанную бронь.</summary>
+    public BookingEntity Booking { get; set; } = null!;
 }

@@ -107,8 +107,69 @@ public static class DemoDataSeeder
                     });
                 }
             }
+
+            List<RoomEntity> businessRooms = await context.Rooms
+                .Where(room => room.BusinessId == business.Id)
+                .ToListAsync(cancellationToken);
+            businessRooms.AddRange(context.Rooms.Local.Where(room =>
+                room.BusinessId == business.Id && businessRooms.All(existing => existing.Id != room.Id)));
+            foreach (var room in businessRooms)
+            {
+                if (await context.TariffCategories.AnyAsync(
+                        category => category.BusinessId == business.Id && category.RoomId == room.Id,
+                        cancellationToken))
+                {
+                    continue;
+                }
+
+                TariffCategoryEntity standardCategory = new()
+                {
+                    BusinessId = business.Id,
+                    RoomId = room.Id,
+                    Id = Guid.NewGuid(),
+                    Name = "Базовая",
+                    MinimumDurationMinutes = 0
+                };
+                TariffCategoryEntity longBookingCategory = new()
+                {
+                    BusinessId = business.Id,
+                    RoomId = room.Id,
+                    Id = Guid.NewGuid(),
+                    Name = "Длительная",
+                    MinimumDurationMinutes = 180
+                };
+                context.TariffCategories.AddRange(standardCategory, longBookingCategory);
+                foreach (var day in Enum.GetValues<DayOfWeek>())
+                {
+                    var isWeekend = day is DayOfWeek.Saturday or DayOfWeek.Sunday;
+                    context.TariffRules.AddRange(
+                        CreateDemoRule(standardCategory, day, isWeekend ? 1200m : 1000m),
+                        CreateDemoRule(longBookingCategory, day, isWeekend ? 1000m : 800m));
+                }
+
+                room.TariffVersion = 1;
+            }
         }
 
         await context.SaveChangesAsync(cancellationToken);
+    }
+
+    /// <summary>Создаёт дневное правило для демонстрационной категории по заданной ставке.</summary>
+    /// <param name="category">Категория тарифов зала.</param>
+    /// <param name="day">Локальный день недели.</param>
+    /// <param name="hourlyRate">Ставка в рублях за час.</param>
+    /// <returns>Правило, покрывающее локальные сутки.</returns>
+    private static TariffRuleEntity CreateDemoRule(TariffCategoryEntity category, DayOfWeek day, decimal hourlyRate)
+    {
+        return new TariffRuleEntity
+        {
+            BusinessId = category.BusinessId,
+            RoomId = category.RoomId,
+            CategoryId = category.Id,
+            Day = day,
+            StartMinute = 0,
+            EndMinute = 1440,
+            HourlyRate = hourlyRate
+        };
     }
 }

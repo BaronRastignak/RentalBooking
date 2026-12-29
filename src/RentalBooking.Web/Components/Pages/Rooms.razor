@@ -100,6 +100,7 @@
                                             </li>
                                         }
                                     </ul>
+                                    <a class="btn btn-outline-secondary btn-sm" href="/businesses/@BusinessId/tariffs/@room.Id">@Text["pricing.manage"]</a>
                                     <button class="btn btn-outline-primary btn-sm" type="button" @onclick="() => EditRoom(room)">@Text["common.edit"]</button>
                                     <button class="btn btn-outline-danger btn-sm ms-2" type="button" @onclick="() => DeactivateRoomAsync(room.Id)">@Text["rooms.deactivate"]</button>
                                 </div>
