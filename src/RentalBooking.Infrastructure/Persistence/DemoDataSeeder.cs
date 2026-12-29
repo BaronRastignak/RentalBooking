@@ -1,5 +1,4 @@
 using Microsoft.EntityFrameworkCore;
-using RentalBooking.Infrastructure.Integrations;
 
 namespace RentalBooking.Infrastructure.Persistence;
 
@@ -20,20 +19,6 @@ public static class DemoDataSeeder
     public static async Task SeedAsync(
         IDbContextFactory<AppDbContext> contextFactory,
         bool demoModeEnabled,
-        CancellationToken cancellationToken = default)
-    {
-        await SeedAsync(contextFactory, demoModeEnabled, null, cancellationToken);
-    }
-
-    /// <summary>Добавляет демоданные и обновляет хеши настроенных входящих подключений.</summary>
-    /// <param name="contextFactory">Фабрика короткоживущих контекстов базы данных.</param>
-    /// <param name="demoModeEnabled">Разрешены ли демонстрационные данные в этом развёртывании.</param>
-    /// <param name="integrationSecrets">Секреты, индексированные публичными slug компаний.</param>
-    /// <param name="cancellationToken">Токен отмены операций с базой данных.</param>
-    public static async Task SeedAsync(
-        IDbContextFactory<AppDbContext> contextFactory,
-        bool demoModeEnabled,
-        IReadOnlyDictionary<string, string>? integrationSecrets,
         CancellationToken cancellationToken = default)
     {
         if (!demoModeEnabled)
@@ -163,49 +148,6 @@ public static class DemoDataSeeder
                 }
 
                 room.TariffVersion = 1;
-            }
-        }
-
-        await context.SaveChangesAsync(cancellationToken);
-        if (integrationSecrets is null)
-        {
-            return;
-        }
-
-        foreach (var (slug, secret) in integrationSecrets)
-        {
-            if (string.IsNullOrWhiteSpace(secret))
-            {
-                continue;
-            }
-
-            var businessId = await context.Businesses.AsNoTracking()
-                .Where(business => business.Slug == slug)
-                .Select(business => business.Id)
-                .SingleOrDefaultAsync(cancellationToken);
-            if (businessId == Guid.Empty)
-            {
-                continue;
-            }
-
-            var connection = await context.IntegrationConnections.SingleOrDefaultAsync(
-                candidate => candidate.BusinessId == businessId && candidate.Name == "external-demo",
-                cancellationToken);
-            if (connection is null)
-            {
-                context.IntegrationConnections.Add(new IntegrationConnectionEntity
-                {
-                    Id = Guid.NewGuid(),
-                    BusinessId = businessId,
-                    Name = "external-demo",
-                    SecretHash = IntegrationSecretHasher.Compute(secret),
-                    CreatedAtUtc = DateTimeOffset.UtcNow
-                });
-            }
-            else
-            {
-                connection.SecretHash = IntegrationSecretHasher.Compute(secret);
-                connection.IsEnabled = true;
             }
         }
 

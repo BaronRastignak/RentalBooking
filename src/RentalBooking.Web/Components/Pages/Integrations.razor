@@ -2,6 +2,7 @@
 @attribute [Authorize]
 @inject AuthenticationStateProvider AuthenticationStateProvider
 @inject IOutboxStore OutboxStore
+@inject IntegrationService IntegrationService
 @inject NavigationManager NavigationManager
 @inject IStringLocalizer<SharedResource> Text
 
@@ -64,6 +65,25 @@
         </div>
         <button class="btn btn-outline-secondary" type="button" @onclick="LoadAsync">@Text["calendar.refresh"]</button>
     }
+
+    @if (_isAdministrator)
+    {
+        <section class="mt-4" aria-labelledby="incoming-integration-title">
+            <h2 id="incoming-integration-title" class="h4">@Text["integration.incomingTitle"]</h2>
+            <p>@Text["integration.incomingDescription"]</p>
+            @if (_createdSecret is not null)
+            {
+                <div class="alert alert-warning" role="status" data-testid="integration-created-secret">
+                    <label class="form-label" for="integration-secret">@Text["integration.secretOnce"]</label>
+                    <input id="integration-secret" class="form-control" type="text" readonly autocomplete="off"
+                           value="@_createdSecret" data-testid="integration-secret-value" />
+                </div>
+            }
+            <button class="btn btn-outline-primary" type="button" @onclick="RotateSecretAsync">
+                @Text["integration.createSecret"]
+            </button>
+        </section>
+    }
 </div>
 
 @code {
@@ -79,6 +99,9 @@
 
     /// <summary>Возвращает или задаёт локализуемый код ошибки.</summary>
     private string? _error;
+
+    /// <summary>Хранит открытый секрет только в памяти текущей страницы после его выпуска.</summary>
+    private string? _createdSecret;
 
     /// <summary>Загружает сведения о доставке после проверки пользователя и членства компании.</summary>
     protected override async Task OnInitializedAsync()
@@ -141,6 +164,31 @@
                 DateTimeOffset.UtcNow,
                 CancellationToken.None);
             await LoadAsync(userId);
+        }
+        catch (BusinessAccessDeniedException)
+        {
+            _isAdministrator = false;
+        }
+    }
+
+    /// <summary>Создаёт или перевыпускает секрет после повторной серверной проверки прав.</summary>
+    private async Task RotateSecretAsync()
+    {
+        var state = await AuthenticationStateProvider.GetAuthenticationStateAsync();
+        if (!Guid.TryParse(state.User.FindFirstValue(ClaimTypes.NameIdentifier), out var userId))
+        {
+            NavigationManager.NavigateTo("/login", forceLoad: true);
+            return;
+        }
+
+        _error = null;
+        _createdSecret = null;
+        try
+        {
+            _createdSecret = await IntegrationService.RotateSecretForAdministratorAsync(
+                userId,
+                BusinessId,
+                CancellationToken.None);
         }
         catch (BusinessAccessDeniedException)
         {

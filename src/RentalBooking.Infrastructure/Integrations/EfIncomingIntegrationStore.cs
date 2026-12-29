@@ -4,6 +4,8 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using EntityFrameworkCore.Locking;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
+using RentalBooking.Core.Businesses;
 using RentalBooking.Core.Bookings;
 using RentalBooking.Core.Integrations;
 using RentalBooking.Infrastructure.Persistence;
@@ -15,6 +17,56 @@ namespace RentalBooking.Infrastructure.Integrations;
 public sealed class EfIncomingIntegrationStore(IDbContextFactory<AppDbContext> contextFactory)
     : IIncomingIntegrationStore
 {
+    /// <summary>Задаёт единственное подключение, используемое для входящих событий компании.</summary>
+    private const string ExternalDemoConnectionName = "external-demo";
+
+    /// <inheritdoc />
+    public async Task<string> RotateSecretForAdministratorAsync(
+        Guid userId,
+        Guid businessId,
+        CancellationToken cancellationToken)
+    {
+        var secret = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
+        var secretHash = IntegrationSecretHasher.Compute(secret);
+        await using var context = await contextFactory.CreateDbContextAsync(cancellationToken);
+        await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
+        await EnsureAdministratorAsync(context, userId, businessId, cancellationToken);
+
+        var lockedBusinessId = await context.Businesses.AsNoTracking()
+            .Where(business => business.Id == businessId)
+            .ForUpdate()
+            .Select(business => business.Id)
+            .SingleOrDefaultAsync(cancellationToken);
+        if (lockedBusinessId == Guid.Empty)
+        {
+            throw new BusinessAccessDeniedException();
+        }
+
+        var connection = await context.IntegrationConnections.SingleOrDefaultAsync(
+            candidate => candidate.BusinessId == businessId && candidate.Name == ExternalDemoConnectionName,
+            cancellationToken);
+        if (connection is null)
+        {
+            context.IntegrationConnections.Add(new IntegrationConnectionEntity
+            {
+                Id = Guid.NewGuid(),
+                BusinessId = businessId,
+                Name = ExternalDemoConnectionName,
+                SecretHash = secretHash,
+                CreatedAtUtc = DateTimeOffset.UtcNow
+            });
+        }
+        else
+        {
+            connection.SecretHash = secretHash;
+            connection.IsEnabled = true;
+        }
+
+        await context.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return secret;
+    }
+
     /// <summary>Возвращает только безопасные сведения о брони компании, привязанной к секрету.</summary>
     /// <param name="secret">Секрет подключения из заголовка HTTP-запроса.</param>
     /// <param name="bookingId">Идентификатор брони.</param>
@@ -64,16 +116,23 @@ public sealed class EfIncomingIntegrationStore(IDbContextFactory<AppDbContext> c
         await using var context = await contextFactory.CreateDbContextAsync(cancellationToken);
         await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
         var connection = await ResolveConnectionAsync(context, secret, cancellationToken);
-        var inserted = await context.Database.ExecuteSqlInterpolatedAsync($"""
-            INSERT INTO "integration_inbox_messages"
-                ("IntegrationConnectionId", "EventId", "BookingId", "EventJson", "ContentHash", "ResultJson", "ReceivedAtUtc", "ProcessedAtUtc")
-            VALUES
-                ({connection.Id}, {incomingEvent.EventId}, {incomingEvent.BookingId}, CAST({eventJson} AS jsonb), {contentHash}, NULL, {receivedAtUtc}, NULL)
-            ON CONFLICT ("IntegrationConnectionId", "EventId") DO NOTHING
-            """, cancellationToken);
-
-        if (inserted == 0)
+        var inboxMessage = new IntegrationInboxMessageEntity
         {
+            IntegrationConnectionId = connection.Id,
+            EventId = incomingEvent.EventId,
+            BookingId = incomingEvent.BookingId,
+            EventJson = eventJson,
+            ContentHash = contentHash,
+            ReceivedAtUtc = receivedAtUtc
+        };
+        context.IntegrationInboxMessages.Add(inboxMessage);
+        try
+        {
+            await context.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException exception) when (IsInboxPrimaryKeyConflict(exception))
+        {
+            context.Entry(inboxMessage).State = EntityState.Detached;
             var existing = await context.IntegrationInboxMessages.AsNoTracking().SingleAsync(
                 message => message.IntegrationConnectionId == connection.Id && message.EventId == incomingEvent.EventId,
                 cancellationToken);
@@ -129,15 +188,46 @@ public sealed class EfIncomingIntegrationStore(IDbContextFactory<AppDbContext> c
             booking.Version,
             booking.Status,
             false);
-        var resultJson = JsonSerializer.Serialize(result, JsonOptions);
+        inboxMessage.ResultJson = JsonSerializer.Serialize(result, JsonOptions);
+        inboxMessage.ProcessedAtUtc = DateTimeOffset.UtcNow;
         await context.SaveChangesAsync(cancellationToken);
-        await context.Database.ExecuteSqlInterpolatedAsync($"""
-            UPDATE "integration_inbox_messages"
-            SET "ResultJson" = CAST({resultJson} AS jsonb), "ProcessedAtUtc" = {DateTimeOffset.UtcNow}
-            WHERE "IntegrationConnectionId" = {connection.Id} AND "EventId" = {incomingEvent.EventId}
-            """, cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return result;
+    }
+
+    /// <summary>Распознаёт только конфликт уникального ключа входящего inbox-события.</summary>
+    /// <param name="exception">Ошибка сохранения EF Core.</param>
+    /// <returns><see langword="true"/>, если PostgreSQL сообщил о конфликте первичного ключа inbox.</returns>
+    private static bool IsInboxPrimaryKeyConflict(DbUpdateException exception)
+    {
+        return exception.GetBaseException() is PostgresException
+        {
+            SqlState: PostgresErrorCodes.UniqueViolation,
+            ConstraintName: "PK_integration_inbox_messages"
+        };
+    }
+
+    /// <summary>Проверяет связь пользователя с указанной компанией в роли администратора.</summary>
+    /// <param name="context">Текущий контекст операции.</param>
+    /// <param name="userId">Идентификатор пользователя из доверенного контекста.</param>
+    /// <param name="businessId">Идентификатор компании.</param>
+    /// <param name="cancellationToken">Токен отмены запроса.</param>
+    /// <exception cref="BusinessAccessDeniedException">Пользователь не является администратором компании.</exception>
+    private static async Task EnsureAdministratorAsync(
+        AppDbContext context,
+        Guid userId,
+        Guid businessId,
+        CancellationToken cancellationToken)
+    {
+        var isAdministrator = await context.BusinessMemberships.AnyAsync(
+            membership => membership.BusinessId == businessId &&
+                          membership.UserId == userId &&
+                          membership.Role == "Administrator",
+            cancellationToken);
+        if (!isAdministrator)
+        {
+            throw new BusinessAccessDeniedException();
+        }
     }
 
     /// <summary>Находит включённое подключение по хешу и проверяет его без сравнения открытых секретов.</summary>

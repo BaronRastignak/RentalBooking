@@ -51,6 +51,16 @@ public sealed record IncomingIntegrationResult(
 /// <summary>Определяет транзакционные операции интеграции, tenant которых устанавливается по секрету.</summary>
 public interface IIncomingIntegrationStore
 {
+    /// <summary>Создаёт или перевыпускает секрет подключения после проверки роли администратора компании.</summary>
+    /// <param name="userId">Идентификатор пользователя из доверенного контекста.</param>
+    /// <param name="businessId">Идентификатор компании, для которой выпускается секрет.</param>
+    /// <param name="cancellationToken">Токен отмены операции.</param>
+    /// <returns>Случайный секрет, который вызывающая сторона может показать только один раз.</returns>
+    Task<string> RotateSecretForAdministratorAsync(
+        Guid userId,
+        Guid businessId,
+        CancellationToken cancellationToken);
+
     /// <summary>Возвращает ограниченные сведения о брони, принадлежащей подключению секрета.</summary>
     /// <param name="secret">Секрет из заголовка подключения; открытое значение не сохраняется.</param>
     /// <param name="bookingId">Идентификатор брони.</param>

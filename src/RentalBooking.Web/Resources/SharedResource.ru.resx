@@ -172,4 +172,8 @@
   <data name="integration.occurred" xml:space="preserve"><value>Создано (UTC)</value></data>
   <data name="integration.error" xml:space="preserve"><value>Последняя ошибка</value></data>
   <data name="integration.retry" xml:space="preserve"><value>Повторить отправку</value></data>
+  <data name="integration.incomingTitle" xml:space="preserve"><value>Входящий API</value></data>
+  <data name="integration.incomingDescription" xml:space="preserve"><value>Создайте отдельный секрет для этой компании. В базе хранится только его хеш; после выпуска значение будет показано один раз.</value></data>
+  <data name="integration.createSecret" xml:space="preserve"><value>Создать или перевыпустить секрет</value></data>
+  <data name="integration.secretOnce" xml:space="preserve"><value>Скопируйте секрет сейчас. После закрытия страницы его нельзя будет посмотреть.</value></data>
 </root>

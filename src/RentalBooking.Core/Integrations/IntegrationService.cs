@@ -7,6 +7,19 @@ namespace RentalBooking.Core.Integrations;
 /// <param name="store">Tenant-aware адаптер inbox и бронирований.</param>
 public sealed class IntegrationService(IIncomingIntegrationStore store)
 {
+    /// <summary>Выпускает новый секрет для компании текущего администратора.</summary>
+    /// <param name="userId">Идентификатор пользователя из доверенного контекста.</param>
+    /// <param name="businessId">Идентификатор компании.</param>
+    /// <param name="cancellationToken">Токен отмены операции.</param>
+    /// <returns>Новый секрет интеграции для однократного отображения.</returns>
+    public async Task<string> RotateSecretForAdministratorAsync(
+        Guid userId,
+        Guid businessId,
+        CancellationToken cancellationToken)
+    {
+        return await store.RotateSecretForAdministratorAsync(userId, businessId, cancellationToken);
+    }
+
     /// <summary>Читает бронирование без раскрытия данных клиента.</summary>
     /// <param name="secret">Секрет интеграционного подключения.</param>
     /// <param name="bookingId">Идентификатор брони.</param>

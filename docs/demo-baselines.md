@@ -34,7 +34,7 @@
 
 ## Шестой baseline: входящее API и inbox
 
-- Для каждого интеграционного подключения хранится отдельный секрет, связанный с одной компанией; запрос не может передать business/user ID и выбрать tenant самостоятельно. В базе остаётся только SHA-256 secret hash.
+- Администратор может выпустить или перевыпустить секрет для любой компании в `/businesses/{businessId}/integrations`; он показывается только на текущей странице после выпуска, а в базе остаётся только SHA-256 secret hash. Ротация сохраняет ID подключения и историю inbox.
 - `GET /api/v1/bookings/{bookingId}` возвращает безопасный снимок брони только при совпадении секрета и tenant; имя клиента и другие клиентские данные не раскрываются.
 - `POST /api/v1/integrations/events` принимает `booking.status_changed` и окончательный `booking.cancelled` с обязательными event ID и expected booking version. Отклоняются неизвестные статусы, устаревшие версии и попытка восстановить отменённую бронь.
 - Inbox использует уникальный ключ `(IntegrationConnectionId, EventId)` и content hash: точный повтор возвращает сохранённый результат, повтор с другим телом получает `409`. Изменение брони и результат inbox сохраняются одной PostgreSQL-транзакцией.
@@ -47,14 +47,14 @@
 
 ```powershell
 $env:INTEGRATION_SECRET = [Guid]::NewGuid().ToString('N') + [Guid]::NewGuid().ToString('N')
-$env:INBOUND_STUDIO_ONE_SECRET = [Guid]::NewGuid().ToString('N') + [Guid]::NewGuid().ToString('N')
-$env:INBOUND_STUDIO_TWO_SECRET = [Guid]::NewGuid().ToString('N') + [Guid]::NewGuid().ToString('N')
 docker compose up --build --wait --detach
 ```
 
-Web доступен на <http://localhost:8080>; webhook-имитатор — на <http://localhost:8081>. Readiness endpoint Web — `/health/ready`; Compose ждёт PostgreSQL, применения миграций/seed Web и готовности схемы до запуска интеграционного worker. Порты demo привязаны к loopback, секрет следует создавать заново для каждой локальной среды и не переносить в production-конфигурацию.
+Web доступен на <http://localhost:8080>; webhook-имитатор — на <http://localhost:8081>. `INTEGRATION_SECRET` используется только для исходящего webhook между worker и ExternalDemo. Входящий секрет создаётся администратором в разделе «Интеграции» и не поступает из конфигурации окружения. Readiness endpoint Web — `/health/ready`; Compose ждёт PostgreSQL, применения миграций/seed Web и готовности схемы до запуска интеграционного worker. Порты demo привязаны к loopback.
 
 Телефоны для входа: `+70000000001` и `+70000000002`; код — `0000`. Демо-профили имеют доступ только к собственной компании. Образ PostgreSQL не публикует порт на хост, а Compose использует `trust` только в изолированной локальной сети для запуска без сохранённых паролей. Не переносите эти настройки в production.
+
+Для входящего сценария войдите по телефону как администратор компании, откройте раздел «Интеграции» и нажмите «Создать или перевыпустить секрет». Скопируйте значение из поля, пока оно показано; оно не сохраняется в открытом виде и после ухода со страницы не восстанавливается. Введите его в форме ExternalDemo на <http://localhost:8081>, чтобы читать и менять принадлежащие компании брони.
 
 Для клиентского сценария откройте `/b/demo-studio-one`, выберите свободное время и подтвердите рассчитанную цену. После входа по телефону проверьте предложение и подтвердите создание, затем аналогично забронируйте `/b/demo-studio-two`; обе записи появятся на `/my-bookings`, где их можно отменить. Публичная страница показывает занятость без имён и идентификаторов чужих броней.
 
@@ -122,6 +122,7 @@ dotnet test tests\RentalBooking.E2ETests\RentalBooking.E2ETests.csproj --filter 
 - `dotnet test tests\RentalBooking.E2ETests\RentalBooking.E2ETests.csproj --no-build --filter 'FullyQualifiedName~AdminIntegrationsPageTest|FullyQualifiedName~CustomerBookingFlowTest'` — оба существующих regression flow прошли (2/2).
 - `dotnet test tests\RentalBooking.E2ETests\RentalBooking.E2ETests.csproj --filter FullyQualifiedName~AdminIntegrationsPageTest` и `...ExternalDemoFailureSwitchTest` — оба новых browser flow прошли; `CustomerBookingFlowTest` отдельно прошёл 1/1.
 - Входящий integration API проверяется `dotnet test tests\RentalBooking.IntegrationTests\RentalBooking.IntegrationTests.csproj --filter FullyQualifiedName~IncomingIntegrationEndpointTests`; форма ExternalDemo проверяется `dotnet test tests\RentalBooking.E2ETests\RentalBooking.E2ETests.csproj --filter FullyQualifiedName~ExternalDemoIncomingIntegrationTest`.
+- После добавления административного управления секретами: `dotnet build RentalBooking.slnx --no-restore` — успешно, 0 предупреждений и ошибок; Unit — 35/35, PostgreSQL Integration — 33/33. Фильтр `FullyQualifiedName~AdminIntegrationSecretTest|FullyQualifiedName~AdminIntegrationsPageTest|FullyQualifiedName~CustomerBookingFlowTest|FullyQualifiedName~ExternalDemo` — 5/5 browser tests; Compose пересобран, все сервисы healthy.
 - Полный исходный Web Playwright-набор (9 тестов, до добавления отдельной формы ExternalDemo) дважды дал 8/9: существующий `CustomerBookingFlowTest` нестабилен в параллельном запуске и один раз проверяет английский текст, пока страница ещё показывает `Loading…`; при отдельном запуске он проходит. Текущие новые browser flows проверены отдельно, существующий тест не менялся; полный набор после добавления ExternalDemo отдельно не перезапускался.
 - `docker compose up --build --wait --detach` — образы всех трёх .NET-процессов собраны, PostgreSQL, Web, ExternalDemo и Worker достигли готовности. Временный smoke test отправил три версии события по порядку; после двух искусственных HTTP 503 первое событие было доставлено на третьей попытке, все три получили `Delivered` и появились в журнале имитатора.
 
