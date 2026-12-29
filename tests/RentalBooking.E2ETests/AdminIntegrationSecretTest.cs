@@ -32,9 +32,11 @@ public sealed class AdminIntegrationSecretTest
         await page.GetByRole(AriaRole.Link, new PageGetByRoleOptions { Name = "Интеграции" }).ClickAsync();
         await page.GetByRole(AriaRole.Heading, new PageGetByRoleOptions { Name = "Интеграции", Exact = true }).WaitForAsync();
         await page.GetByText("Для этой компании пока нет событий бронирования.").WaitForAsync();
-        await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
 
-        await page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = "Создать или перевыпустить секрет" }).ClickAsync();
+        var createSecretButton = page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = "Создать или перевыпустить секрет" });
+        await page.WaitForFunctionAsync(
+            "() => document.querySelector('section[aria-labelledby=\"incoming-integration-title\"] button:not(:disabled)') !== null");
+        await createSecretButton.ClickAsync();
         var secretField = page.GetByTestId("integration-secret-value");
         await secretField.WaitForAsync();
         var firstSecret = await secretField.InputValueAsync();

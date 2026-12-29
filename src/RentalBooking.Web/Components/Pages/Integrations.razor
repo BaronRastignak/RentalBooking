@@ -79,7 +79,7 @@
                            value="@_createdSecret" data-testid="integration-secret-value" />
                 </div>
             }
-            <button class="btn btn-outline-primary" type="button" @onclick="RotateSecretAsync">
+            <button class="btn btn-outline-primary" type="button" disabled="@(!_isInteractive)" @onclick="RotateSecretAsync">
                 @Text["integration.createSecret"]
             </button>
         </section>
@@ -102,6 +102,20 @@
 
     /// <summary>Хранит открытый секрет только в памяти текущей страницы после его выпуска.</summary>
     private string? _createdSecret;
+
+    /// <summary>Хранит признак запуска интерактивного рендеринга компонента.</summary>
+    private bool _isInteractive;
+
+    /// <summary>Включает действия страницы после подключения интерактивного circuit.</summary>
+    protected override Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+            return Task.CompletedTask;
+        
+        _isInteractive = true;
+        StateHasChanged();
+        return Task.CompletedTask;
+    }
 
     /// <summary>Загружает сведения о доставке после проверки пользователя и членства компании.</summary>
     protected override async Task OnInitializedAsync()
