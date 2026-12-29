@@ -1,4 +1,5 @@
 using RentalBooking.Core.Bookings;
+using RentalBooking.Core.Integrations;
 
 namespace RentalBooking.Infrastructure.Persistence;
 
@@ -200,4 +201,50 @@ public sealed class BookingPriceSegmentEntity
     public decimal Amount { get; set; }
     /// <summary>Возвращает или задаёт связанную бронь.</summary>
     public BookingEntity Booking { get; set; } = null!;
+}
+
+/// <summary>Хранит неизменяемый снимок исходящего события и его состояние доставки.</summary>
+public sealed class OutboxMessageEntity
+{
+    /// <summary>Возвращает или задаёт стабильный идентификатор события.</summary>
+    public Guid EventId { get; set; }
+    /// <summary>Возвращает или задаёт идентификатор компании-владельца события.</summary>
+    public Guid BusinessId { get; set; }
+    /// <summary>Возвращает или задаёт идентификатор брони.</summary>
+    public Guid BookingId { get; set; }
+    /// <summary>Возвращает или задаёт версию брони в событии.</summary>
+    public long BookingVersion { get; set; }
+    /// <summary>Возвращает или задаёт тип события.</summary>
+    public required string EventType { get; set; }
+    /// <summary>Возвращает или задаёт исходный JSON-конверт события.</summary>
+    public required string EventJson { get; set; }
+    /// <summary>Возвращает или задаёт состояние доставки.</summary>
+    public OutboxDeliveryStatus Status { get; set; }
+    /// <summary>Возвращает или задаёт число начатых попыток.</summary>
+    public int AttemptCount { get; set; }
+    /// <summary>Возвращает или задаёт время появления события.</summary>
+    public DateTimeOffset OccurredAtUtc { get; set; }
+    /// <summary>Возвращает или задаёт время, после которого разрешена доставка.</summary>
+    public DateTimeOffset AvailableAtUtc { get; set; }
+    /// <summary>Возвращает или задаёт окончание текущей аренды.</summary>
+    public DateTimeOffset? LeaseUntilUtc { get; set; }
+    /// <summary>Возвращает или задаёт fencing-токен текущей аренды.</summary>
+    public Guid? LeaseToken { get; set; }
+    /// <summary>Возвращает или задаёт время успешной доставки.</summary>
+    public DateTimeOffset? DeliveredAtUtc { get; set; }
+    /// <summary>Возвращает или задаёт последнее безопасное диагностическое сообщение.</summary>
+    public string? LastError { get; set; }
+}
+
+/// <summary>Хранит устойчивый журнал событий, принятых демонстрационным интеграционным получателем.</summary>
+public sealed class ExternalDemoEventEntity
+{
+    /// <summary>Возвращает или задаёт уникальный идентификатор исходного события.</summary>
+    public Guid EventId { get; set; }
+    /// <summary>Возвращает или задаёт JSON-конверт принятого события.</summary>
+    public required string EventJson { get; set; }
+    /// <summary>Возвращает или задаёт SHA-256 исходного нормализованного конверта.</summary>
+    public required byte[] ContentHash { get; set; }
+    /// <summary>Возвращает или задаёт момент первого приёма в UTC.</summary>
+    public DateTimeOffset ReceivedAtUtc { get; set; }
 }

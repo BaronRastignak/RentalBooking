@@ -1,0 +1,150 @@
+@page "/businesses/{BusinessId:guid}/integrations"
+@attribute [Authorize]
+@inject AuthenticationStateProvider AuthenticationStateProvider
+@inject IOutboxStore OutboxStore
+@inject NavigationManager NavigationManager
+@inject IStringLocalizer<SharedResource> Text
+
+<PageTitle>@Text["integration.title"] - @Text["app.title"]</PageTitle>
+
+<div class="container py-4">
+    <a href="/onboarding">← @Text["businesses.title"]</a>
+    <h1 class="mt-3">@Text["integration.title"]</h1>
+    <p>@Text["integration.description"]</p>
+
+    @if (!string.IsNullOrWhiteSpace(_error))
+    {
+        <div class="alert alert-danger" role="alert">@Text[_error]</div>
+    }
+    @if (!_isAdministrator)
+    {
+        <div class="alert alert-warning" role="alert">@Text["businesses.accessDenied"]</div>
+    }
+    else if (_deliveries.Count == 0)
+    {
+        <p>@Text["integration.empty"]</p>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table table-striped align-middle">
+                <thead>
+                    <tr>
+                        <th scope="col">@Text["integration.event"]</th>
+                        <th scope="col">@Text["integration.booking"]</th>
+                        <th scope="col">@Text["integration.status"]</th>
+                        <th scope="col">@Text["integration.attempts"]</th>
+                        <th scope="col">@Text["integration.occurred"]</th>
+                        <th scope="col">@Text["integration.error"]</th>
+                        <th scope="col"></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var delivery in _deliveries)
+                    {
+                        <tr data-testid="outbox-row-@delivery.EventId">
+                            <td><code>@delivery.EventId</code><br />@delivery.EventType</td>
+                            <td><code>@delivery.BookingId</code><br />v@delivery.BookingVersion</td>
+                            <td>@Text[$"integration.status.{delivery.Status}"]</td>
+                            <td>@delivery.Attempts</td>
+                            <td>@delivery.OccurredAtUtc.ToString("u")</td>
+                            <td>@delivery.LastError</td>
+                            <td>
+                                @if (delivery.Status == OutboxDeliveryStatus.DeadLetter)
+                                {
+                                    <button class="btn btn-outline-primary btn-sm" type="button" @onclick="() => RetryAsync(delivery.EventId)">
+                                        @Text["integration.retry"]
+                                    </button>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        <button class="btn btn-outline-secondary" type="button" @onclick="LoadAsync">@Text["calendar.refresh"]</button>
+    }
+</div>
+
+@code {
+    /// <summary>Возвращает или задаёт идентификатор компании из маршрута.</summary>
+    [Parameter]
+    public Guid BusinessId { get; set; }
+
+    /// <summary>Хранит видимые только администратору компании записи доставки.</summary>
+    private readonly List<OutboxDeliverySummary> _deliveries = [];
+
+    /// <summary>Хранит признак подтверждённой сервером роли администратора в данной компании.</summary>
+    private bool _isAdministrator;
+
+    /// <summary>Возвращает или задаёт локализуемый код ошибки.</summary>
+    private string? _error;
+
+    /// <summary>Загружает сведения о доставке после проверки пользователя и членства компании.</summary>
+    protected override async Task OnInitializedAsync()
+    {
+        var state = await AuthenticationStateProvider.GetAuthenticationStateAsync();
+        if (!Guid.TryParse(state.User.FindFirstValue(ClaimTypes.NameIdentifier), out var userId))
+        {
+            NavigationManager.NavigateTo("/login", forceLoad: true);
+            return;
+        }
+
+        try
+        {
+            await LoadAsync(userId);
+            _isAdministrator = true;
+        }
+        catch (BusinessAccessDeniedException)
+        {
+            _isAdministrator = false;
+        }
+    }
+
+    /// <summary>Повторно загружает состояние очереди, заново проверяя доверенную идентичность.</summary>
+    private async Task LoadAsync()
+    {
+        var state = await AuthenticationStateProvider.GetAuthenticationStateAsync();
+        if (Guid.TryParse(state.User.FindFirstValue(ClaimTypes.NameIdentifier), out var userId))
+        {
+            await LoadAsync(userId);
+        }
+    }
+
+    /// <summary>Загружает записи через tenant-проверяемый адаптер.</summary>
+    /// <param name="userId">Идентификатор из аутентифицированного principal.</param>
+    private async Task LoadAsync(Guid userId)
+    {
+        _error = null;
+        _deliveries.Clear();
+        _deliveries.AddRange(await OutboxStore.GetForAdministratorAsync(userId, BusinessId, CancellationToken.None));
+        _isAdministrator = true;
+    }
+
+    /// <summary>Запрашивает ручной повтор только dead-letter события текущей компании.</summary>
+    /// <param name="eventId">Идентификатор видимого события.</param>
+    private async Task RetryAsync(Guid eventId)
+    {
+        var state = await AuthenticationStateProvider.GetAuthenticationStateAsync();
+        if (!Guid.TryParse(state.User.FindFirstValue(ClaimTypes.NameIdentifier), out var userId))
+        {
+            NavigationManager.NavigateTo("/login", forceLoad: true);
+            return;
+        }
+
+        try
+        {
+            await OutboxStore.RetryDeadLetterForAdministratorAsync(
+                userId,
+                BusinessId,
+                eventId,
+                DateTimeOffset.UtcNow,
+                CancellationToken.None);
+            await LoadAsync(userId);
+        }
+        catch (BusinessAccessDeniedException)
+        {
+            _isAdministrator = false;
+        }
+    }
+}

@@ -158,4 +158,18 @@
   <data name="common.loading" xml:space="preserve"><value>Загрузка…</value></data>
   <data name="notFound.title" xml:space="preserve"><value>Страница не найдена</value></data>
   <data name="notFound.message" xml:space="preserve"><value>Запрошенная страница не существует.</value></data>
+  <data name="integration.title" xml:space="preserve"><value>Интеграции</value></data>
+  <data name="integration.description" xml:space="preserve"><value>События бронирований доставляются как минимум один раз; получатель удаляет повторы по идентификатору события.</value></data>
+  <data name="integration.empty" xml:space="preserve"><value>Для этой компании пока нет событий бронирования.</value></data>
+  <data name="integration.event" xml:space="preserve"><value>Событие</value></data>
+  <data name="integration.booking" xml:space="preserve"><value>Бронь / версия</value></data>
+  <data name="integration.status" xml:space="preserve"><value>Состояние доставки</value></data>
+  <data name="integration.status.Pending" xml:space="preserve"><value>В очереди</value></data>
+  <data name="integration.status.Processing" xml:space="preserve"><value>Отправляется</value></data>
+  <data name="integration.status.Delivered" xml:space="preserve"><value>Доставлено</value></data>
+  <data name="integration.status.DeadLetter" xml:space="preserve"><value>Окончательная ошибка</value></data>
+  <data name="integration.attempts" xml:space="preserve"><value>Попытки</value></data>
+  <data name="integration.occurred" xml:space="preserve"><value>Создано (UTC)</value></data>
+  <data name="integration.error" xml:space="preserve"><value>Последняя ошибка</value></data>
+  <data name="integration.retry" xml:space="preserve"><value>Повторить отправку</value></data>
 </root>

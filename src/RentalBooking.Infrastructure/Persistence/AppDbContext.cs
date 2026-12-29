@@ -1,6 +1,7 @@
 using EntityFrameworkCore.Locking.PostgreSQL;
 using Microsoft.EntityFrameworkCore;
 using RentalBooking.Core.Bookings;
+using RentalBooking.Core.Integrations;
 
 namespace RentalBooking.Infrastructure.Persistence;
 
@@ -34,6 +35,12 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
 
     /// <summary>Возвращает сохранённые снимки сегментов стоимости бронирований.</summary>
     public DbSet<BookingPriceSegmentEntity> BookingPriceSegments => Set<BookingPriceSegmentEntity>();
+
+    /// <summary>Возвращает транзакционный журнал исходящих событий.</summary>
+    public DbSet<OutboxMessageEntity> OutboxMessages => Set<OutboxMessageEntity>();
+
+    /// <summary>Возвращает сохранённые события, принятые демонстрационным получателем.</summary>
+    public DbSet<ExternalDemoEventEntity> ExternalDemoEvents => Set<ExternalDemoEventEntity>();
 
     /// <summary>Включает поддержку блокировок строк PostgreSQL для всех фабрик контекста.</summary>
     /// <param name="optionsBuilder">Параметры контекста базы данных.</param>
@@ -194,6 +201,29 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
             entity.Property(segment => segment.CategoryName).HasMaxLength(80).IsRequired();
             entity.Property(segment => segment.HourlyRate).HasPrecision(12, 2);
             entity.Property(segment => segment.Amount).HasPrecision(24, 12);
+        });
+
+        modelBuilder.Entity<OutboxMessageEntity>(entity =>
+        {
+            entity.ToTable("outbox_messages", table => table.HasCheckConstraint(
+                "ck_outbox_messages_attempt_count", "\"AttemptCount\" >= 0"));
+            entity.HasKey(message => message.EventId);
+            entity.Property(message => message.EventType).HasMaxLength(80).IsRequired();
+            entity.Property(message => message.EventJson).HasColumnType("jsonb").IsRequired();
+            entity.Property(message => message.Status).HasConversion<string>().HasMaxLength(16).IsRequired();
+            entity.Property(message => message.LastError).HasMaxLength(500);
+            entity.HasIndex(message => new { message.BusinessId, message.OccurredAtUtc });
+            entity.HasIndex(message => new { message.BusinessId, message.BookingId, message.BookingVersion }).IsUnique();
+            entity.HasIndex(message => new { message.Status, message.AvailableAtUtc, message.OccurredAtUtc });
+        });
+
+        modelBuilder.Entity<ExternalDemoEventEntity>(entity =>
+        {
+            entity.ToTable("external_demo_events");
+            entity.HasKey(item => item.EventId);
+            entity.Property(item => item.EventJson).HasColumnType("jsonb").IsRequired();
+            entity.Property(item => item.ContentHash).HasMaxLength(32).IsRequired();
+            entity.HasIndex(item => item.ReceivedAtUtc);
         });
     }
 }

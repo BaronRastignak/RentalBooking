@@ -16,6 +16,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\RentalBooking.Core\RentalBooking.Core.csproj" />
+    <ProjectReference Include="..\..\src\RentalBooking.Worker\RentalBooking.Worker.csproj" />
   </ItemGroup>
 
   <ItemGroup>

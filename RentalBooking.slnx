@@ -3,6 +3,8 @@
     <Project Path="src/RentalBooking.Core/RentalBooking.Core.csproj" />
     <Project Path="src/RentalBooking.Infrastructure/RentalBooking.Infrastructure.csproj" />
     <Project Path="src/RentalBooking.Web/RentalBooking.Web.csproj" />
+    <Project Path="src/RentalBooking.Worker/RentalBooking.Worker.csproj" />
+    <Project Path="src/RentalBooking.ExternalDemo/RentalBooking.ExternalDemo.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/RentalBooking.E2ETests/RentalBooking.E2ETests.csproj" />

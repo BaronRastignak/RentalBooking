@@ -3,8 +3,10 @@ using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using RentalBooking.Core.Bookings;
 using RentalBooking.Core.Businesses;
+using RentalBooking.Core.Integrations;
 using RentalBooking.Core.Pricing;
 using RentalBooking.Infrastructure.Persistence;
+using System.Text.Json;
 
 namespace RentalBooking.Infrastructure.Bookings;
 
@@ -289,6 +291,7 @@ public sealed class EfBookingStore(IDbContextFactory<AppDbContext> contextFactor
         };
         context.Bookings.Add(booking);
         context.BookingPriceSegments.AddRange(priceSegments);
+        context.OutboxMessages.Add(CreateOutboxMessage(booking, "booking.created"));
 
         try
         {
@@ -389,6 +392,7 @@ public sealed class EfBookingStore(IDbContextFactory<AppDbContext> contextFactor
         booking.PriceCurrency = quote.Currency;
         booking.TariffVersion = quote.TariffVersion;
         context.BookingPriceSegments.AddRange(priceSegments);
+        context.OutboxMessages.Add(CreateOutboxMessage(booking, "booking.updated"));
         try
         {
             await context.SaveChangesAsync(cancellationToken);
@@ -441,6 +445,7 @@ public sealed class EfBookingStore(IDbContextFactory<AppDbContext> contextFactor
 
         booking.Status = BookingStatus.Cancelled;
         booking.Version++;
+        context.OutboxMessages.Add(CreateOutboxMessage(booking, "booking.cancelled"));
         try
         {
             await context.SaveChangesAsync(cancellationToken);
@@ -630,6 +635,7 @@ public sealed class EfBookingStore(IDbContextFactory<AppDbContext> contextFactor
 
         booking.Status = BookingStatus.Cancelled;
         booking.Version++;
+        context.OutboxMessages.Add(CreateOutboxMessage(booking, "booking.cancelled"));
         try
         {
             await context.SaveChangesAsync(cancellationToken);
@@ -669,6 +675,47 @@ public sealed class EfBookingStore(IDbContextFactory<AppDbContext> contextFactor
             .Select(room => room.Name)
             .SingleAsync(cancellationToken);
         return ToCalendarItem(existing, roomName);
+    }
+
+    /// <summary>Создаёт неизменяемый снимок интеграционного события для текущей транзакции брони.</summary>
+    /// <param name="booking">Актуальное состояние брони после изменения.</param>
+    /// <param name="eventType">Стабильный машинный тип события.</param>
+    /// <returns>Запись, которая фиксируется вместе с бронированием.</returns>
+    private static OutboxMessageEntity CreateOutboxMessage(BookingEntity booking, string eventType)
+    {
+        var eventId = Guid.NewGuid();
+        var occurredAt = DateTimeOffset.UtcNow;
+        var payload = JsonSerializer.SerializeToElement(new
+        {
+            businessId = booking.BusinessId,
+            roomId = booking.RoomId,
+            startUtc = booking.StartUtc,
+            endUtc = booking.EndUtc,
+            status = booking.Status.ToString(),
+            totalPrice = booking.TotalPrice,
+            currency = booking.PriceCurrency
+        });
+        var envelope = new IntegrationEventEnvelope(
+            1,
+            eventId,
+            eventType,
+            occurredAt,
+            booking.Id,
+            booking.Version,
+            payload);
+
+        return new OutboxMessageEntity
+        {
+            EventId = eventId,
+            BusinessId = booking.BusinessId,
+            BookingId = booking.Id,
+            BookingVersion = booking.Version,
+            EventType = eventType,
+            EventJson = JsonSerializer.Serialize(envelope, new JsonSerializerOptions(JsonSerializerDefaults.Web)),
+            Status = OutboxDeliveryStatus.Pending,
+            OccurredAtUtc = occurredAt,
+            AvailableAtUtc = occurredAt
+        };
     }
 
     /// <summary>Не позволяет повторному ключу раскрыть бронь другого пользователя или владельца.</summary>

@@ -30,7 +30,56 @@ services:
       Web__RequireHttps: "false"
       Authentication__SecureCookies: "false"
     ports:
-      - "8080:8080"
+      - "127.0.0.1:8080:8080"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8080/health/ready || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 10s
+    restart: unless-stopped
+
+  external-demo:
+    build:
+      context: .
+      dockerfile: docker/ExternalDemo.Dockerfile
+    depends_on:
+      database:
+        condition: service_healthy
+      web:
+        condition: service_healthy
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ASPNETCORE_URLS: http://+:8080
+      ConnectionStrings__Database: Host=database;Port=5432;Database=rental_booking;Username=rental_booking;Pooling=true
+      Integrations__Secret: ${INTEGRATION_SECRET:?Set INTEGRATION_SECRET before starting Compose}
+    ports:
+      - "127.0.0.1:8081:8080"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8080/health/ready || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 10s
+    restart: unless-stopped
+
+  worker:
+    build:
+      context: .
+      dockerfile: docker/Worker.Dockerfile
+    depends_on:
+      database:
+        condition: service_healthy
+      external-demo:
+        condition: service_healthy
+    environment:
+      DOTNET_ENVIRONMENT: Production
+      ConnectionStrings__Database: Host=database;Port=5432;Database=rental_booking;Username=rental_booking;Pooling=true
+      Integrations__WebhookUrl: http://external-demo:8080/webhooks/bookings
+      Integrations__Secret: ${INTEGRATION_SECRET:?Set INTEGRATION_SECRET before starting Compose}
+      Integrations__HttpTimeoutSeconds: "10"
+      Integrations__LeaseSeconds: "30"
+      Integrations__MaxAttempts: "5"
     restart: unless-stopped
 
 volumes:
