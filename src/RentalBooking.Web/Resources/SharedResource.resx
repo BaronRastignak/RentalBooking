@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="app.title" xml:space="preserve"><value>Room rental</value></data>
+  <data name="home.title" xml:space="preserve"><value>Manage your rental rooms</value></data>
+  <data name="home.description" xml:space="preserve"><value>Set up a business, rooms and weekly availability in one place.</value></data>
+  <data name="nav.home" xml:space="preserve"><value>Home</value></data>
+  <data name="nav.businesses" xml:space="preserve"><value>My businesses</value></data>
+  <data name="nav.logout" xml:space="preserve"><value>Sign out</value></data>
+  <data name="culture.russian" xml:space="preserve"><value>Русский</value></data>
+  <data name="culture.english" xml:space="preserve"><value>English</value></data>
+  <data name="login.title" xml:space="preserve"><value>Sign in by phone</value></data>
+  <data name="login.description" xml:space="preserve"><value>Enter your phone number to receive a verification code.</value></data>
+  <data name="login.phone" xml:space="preserve"><value>Phone number</value></data>
+  <data name="login.sendCode" xml:space="preserve"><value>Continue</value></data>
+  <data name="login.code" xml:space="preserve"><value>Verification code</value></data>
+  <data name="login.demoCode" xml:space="preserve"><value>Demo code: 0000</value></data>
+  <data name="login.verify" xml:space="preserve"><value>Verify and sign in</value></data>
+  <data name="login.requiredTitle" xml:space="preserve"><value>Sign in required</value></data>
+  <data name="login.requiredMessage" xml:space="preserve"><value>Sign in to manage your businesses and rooms.</value></data>
+  <data name="login.codeInvalid" xml:space="preserve"><value>The code is invalid or expired. Request a new one.</value></data>
+  <data name="login.deliveryUnavailable" xml:space="preserve"><value>Phone delivery is not configured.</value></data>
+  <data name="logout.confirmation" xml:space="preserve"><value>Are you sure you want to sign out?</value></data>
+  <data name="phone.invalid" xml:space="preserve"><value>Enter a valid phone number.</value></data>
+  <data name="phone.rateLimited" xml:space="preserve"><value>Too many code requests. Try again later.</value></data>
+  <data name="businesses.title" xml:space="preserve"><value>Businesses</value></data>
+  <data name="businesses.description" xml:space="preserve"><value>Create a business, then add rooms and their weekly schedules.</value></data>
+  <data name="businesses.create" xml:space="preserve"><value>Create business</value></data>
+  <data name="businesses.name" xml:space="preserve"><value>Business name</value></data>
+  <data name="businesses.timeZone" xml:space="preserve"><value>Business time zone</value></data>
+  <data name="businesses.yourBusinesses" xml:space="preserve"><value>Your businesses</value></data>
+  <data name="businesses.empty" xml:space="preserve"><value>You do not have any businesses yet.</value></data>
+  <data name="businesses.accessDenied" xml:space="preserve"><value>You do not have administrator access to this business.</value></data>
+  <data name="business.nameInvalid" xml:space="preserve"><value>Business name must contain 2–100 characters.</value></data>
+  <data name="business.timeZoneInvalid" xml:space="preserve"><value>Select a valid time zone.</value></data>
+  <data name="rooms.title" xml:space="preserve"><value>Rooms and weekly schedule</value></data>
+  <data name="rooms.create" xml:space="preserve"><value>Add room</value></data>
+  <data name="rooms.edit" xml:space="preserve"><value>Edit room</value></data>
+  <data name="rooms.name" xml:space="preserve"><value>Room name</value></data>
+  <data name="rooms.yourRooms" xml:space="preserve"><value>Active rooms</value></data>
+  <data name="rooms.empty" xml:space="preserve"><value>No rooms yet. Add the first room above.</value></data>
+  <data name="rooms.deactivate" xml:space="preserve"><value>Deactivate</value></data>
+  <data name="room.nameInvalid" xml:space="preserve"><value>Room name must contain 1–100 characters.</value></data>
+  <data name="schedule.day" xml:space="preserve"><value>Day</value></data>
+  <data name="schedule.open" xml:space="preserve"><value>Open</value></data>
+  <data name="schedule.opensAt" xml:space="preserve"><value>Opens at</value></data>
+  <data name="schedule.closesAt" xml:space="preserve"><value>Closes at</value></data>
+  <data name="schedule.closed" xml:space="preserve"><value>Closed</value></data>
+  <data name="schedule.incomplete" xml:space="preserve"><value>Enter both opening and closing times.</value></data>
+  <data name="schedule.invalidInterval" xml:space="preserve"><value>Closing time must be later than opening time.</value></data>
+  <data name="schedule.requiresSevenDays" xml:space="preserve"><value>Specify each day of the week exactly once.</value></data>
+  <data name="schedule.invalidTime" xml:space="preserve"><value>Enter opening and closing times in a valid format.</value></data>
+  <data name="day.0" xml:space="preserve"><value>Sunday</value></data>
+  <data name="day.1" xml:space="preserve"><value>Monday</value></data>
+  <data name="day.2" xml:space="preserve"><value>Tuesday</value></data>
+  <data name="day.3" xml:space="preserve"><value>Wednesday</value></data>
+  <data name="day.4" xml:space="preserve"><value>Thursday</value></data>
+  <data name="day.5" xml:space="preserve"><value>Friday</value></data>
+  <data name="day.6" xml:space="preserve"><value>Saturday</value></data>
+  <data name="common.save" xml:space="preserve"><value>Save</value></data>
+  <data name="common.cancel" xml:space="preserve"><value>Cancel</value></data>
+  <data name="common.edit" xml:space="preserve"><value>Edit</value></data>
+  <data name="notFound.title" xml:space="preserve"><value>Page not found</value></data>
+  <data name="notFound.message" xml:space="preserve"><value>The requested page does not exist.</value></data>
+</root>

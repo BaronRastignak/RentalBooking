@@ -1,0 +1,21 @@
+@* Подаёт сигнал после первой интерактивной отрисовки, чтобы браузерные сценарии могли дождаться активных компонентов. *@
+@if (_isReady)
+{
+    <span id="interactive-ready" hidden></span>
+}
+
+@code {
+    /// <summary>Показывает, завершил ли компонент первую интерактивную отрисовку.</summary>
+    private bool _isReady;
+
+    /// <inheritdoc />
+    protected override Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+            return Task.CompletedTask;
+        
+        _isReady = true;
+        StateHasChanged();
+        return Task.CompletedTask;
+    }
+}

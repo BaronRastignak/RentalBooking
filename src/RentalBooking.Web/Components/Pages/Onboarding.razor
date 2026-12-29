@@ -1,0 +1,129 @@
+@* Создаёт компанию для аутентифицированного пользователя и отображает его компании. *@
+@page "/onboarding"
+@attribute [Authorize]
+@inject AuthenticationStateProvider AuthenticationStateProvider
+@inject BusinessManagementService BusinessManagement
+@inject NavigationManager NavigationManager
+@inject IStringLocalizer<SharedResource> Text
+
+<PageTitle>@Text["businesses.title"] - @Text["app.title"]</PageTitle>
+
+<div class="container py-4">
+    <h1>@Text["businesses.title"]</h1>
+    <p>@Text["businesses.description"]</p>
+
+    @if (!string.IsNullOrWhiteSpace(_error))
+    {
+        <div class="alert alert-danger" role="alert">@Text[_error]</div>
+    }
+
+    <section class="card mb-4">
+        <div class="card-body">
+            <h2 class="h4">@Text["businesses.create"]</h2>
+            <EditForm Model="CurrentEditor" OnValidSubmit="CreateBusinessAsync" FormName="create-business">
+                <DataAnnotationsValidator />
+                <ValidationSummary />
+                <div class="mb-3">
+                    <label class="form-label" for="business-name">@Text["businesses.name"]</label>
+                    <InputText id="business-name" class="form-control" @bind-Value="CurrentEditor.Name" />
+                    <ValidationMessage For="() => CurrentEditor.Name" />
+                </div>
+                <div class="mb-3">
+                    <label class="form-label" for="business-time-zone">@Text["businesses.timeZone"]</label>
+                    <InputSelect id="business-time-zone" class="form-select" @bind-Value="CurrentEditor.TimeZoneId">
+                        @foreach (var timeZone in TimeZones)
+                        {
+                            <option value="@timeZone.Id">@timeZone.Label</option>
+                        }
+                    </InputSelect>
+                </div>
+                <button class="btn btn-primary" type="submit">@Text["businesses.create"]</button>
+            </EditForm>
+        </div>
+    </section>
+
+    <section>
+        <h2 class="h4">@Text["businesses.yourBusinesses"]</h2>
+        @if (_businesses.Count == 0)
+        {
+            <p>@Text["businesses.empty"]</p>
+        }
+        else
+        {
+            <div class="list-group">
+                @foreach (var business in _businesses)
+                {
+                    <a class="list-group-item list-group-item-action" href="/businesses/@business.Id/rooms">
+                        <strong>@business.Name</strong>
+                        <span class="text-muted ms-2">@business.TimeZoneId · @business.Slug</span>
+                    </a>
+                }
+            </div>
+        }
+    </section>
+</div>
+
+@code {
+    /// <summary>Содержит часовые пояса, предлагаемые в форме настройки компании.</summary>
+    private static readonly (string Id, string Label)[] TimeZones =
+    [
+        ("Europe/Moscow", "Europe/Moscow (UTC+03:00)"),
+        ("Europe/Kaliningrad", "Europe/Kaliningrad (UTC+02:00)"),
+        ("Asia/Yekaterinburg", "Asia/Yekaterinburg (UTC+05:00)")
+    ];
+
+    /// <summary>Возвращает или задаёт модель формы, переданную запросом создания компании.</summary>
+    [SupplyParameterFromForm(Name = "CurrentEditor", FormName = "create-business")]
+    private BusinessEditor? Editor { get; set; }
+    
+    /// <summary>Возвращает текущую модель формы, при необходимости создавая её экземпляр по умолчанию.</summary>
+    private BusinessEditor CurrentEditor => Editor ??= new BusinessEditor();
+    
+    /// <summary>Хранит компании, доступные аутентифицированному администратору.</summary>
+    private readonly List<BusinessSummary> _businesses = [];
+    
+    /// <summary>Возвращает или задаёт код проверки, отображаемый на странице.</summary>
+    private string? _error;
+    
+    /// <summary>Возвращает или задаёт идентификатор пользователя из серверной идентичности.</summary>
+    private Guid _userId;
+
+    /// <inheritdoc />
+    protected override async Task OnInitializedAsync()
+    {
+        var state = await AuthenticationStateProvider.GetAuthenticationStateAsync();
+        if (!Guid.TryParse(state.User.FindFirstValue(ClaimTypes.NameIdentifier), out _userId))
+        {
+            NavigationManager.NavigateTo("/login", forceLoad: true);
+            return;
+        }
+
+        _businesses.AddRange(await BusinessManagement.GetBusinessesAsync(_userId));
+    }
+
+    /// <summary>Создаёт компанию по проверенным данным формы и открывает страницу её залов.</summary>
+    private async Task CreateBusinessAsync()
+    {
+        _error = null;
+        try
+        {
+            var business = await BusinessManagement.CreateBusinessAsync(_userId, CurrentEditor.Name, CurrentEditor.TimeZoneId);
+            NavigationManager.NavigateTo($"/businesses/{business.Id}/rooms");
+        }
+        catch (DomainValidationException exception)
+        {
+            _error = exception.Code;
+        }
+    }
+
+    /// <summary>Содержит поля, отправляемые формой создания компании.</summary>
+    private sealed class BusinessEditor
+    {
+        /// <summary>Возвращает или задаёт отображаемое название компании.</summary>
+        [Required, StringLength(100, MinimumLength = 2)]
+        public string Name { get; set; } = string.Empty;
+
+        /// <summary>Возвращает или задаёт идентификатор часового пояса компании.</summary>
+        public string TimeZoneId { get; set; } = "Europe/Moscow";
+    }
+}
