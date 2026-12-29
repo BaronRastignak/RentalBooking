@@ -3,13 +3,14 @@ using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using RentalBooking.Core.Bookings;
 using RentalBooking.Core.Businesses;
+using RentalBooking.Core.Pricing;
 using RentalBooking.Infrastructure.Persistence;
 
 namespace RentalBooking.Infrastructure.Bookings;
 
 /// <summary>Реализует календарь бронирований с проверкой связи пользователя и компании, блокировками залов и транзакциями PostgreSQL.</summary>
 /// <param name="contextFactory">Фабрика короткоживущих контекстов базы данных.</param>
-public sealed class EfBookingStore(IDbContextFactory<AppDbContext> contextFactory) : IBookingStore
+public sealed class EfBookingStore(IDbContextFactory<AppDbContext> contextFactory) : IBookingStore, IPricingStore
 {
     /// <inheritdoc />
     public async Task<IReadOnlyList<BookingCalendarItem>> GetCalendarForAdministratorAsync(
@@ -46,6 +47,119 @@ public sealed class EfBookingStore(IDbContextFactory<AppDbContext> contextFactor
 
         var rows = await query.OrderBy(item => item.Booking.StartUtc).ToListAsync(cancellationToken);
         return [.. rows.Select(row => ToCalendarItem(row.Booking, row.Name))];
+    }
+
+    /// <inheritdoc />
+    public async Task<TariffPlan> GetTariffPlanForAdministratorAsync(
+        Guid userId,
+        Guid businessId,
+        Guid roomId,
+        CancellationToken cancellationToken)
+    {
+        await using var context = await contextFactory.CreateDbContextAsync(cancellationToken);
+        await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
+        await EnsureAdministratorAsync(context, userId, businessId, cancellationToken);
+        var lockedIds = await LockRoomsAsync(context, businessId, [roomId], cancellationToken);
+        if (lockedIds.Count != 1)
+        {
+            throw new BusinessAccessDeniedException();
+        }
+
+        var room = await context.Rooms.SingleAsync(
+            candidate => candidate.BusinessId == businessId && candidate.Id == roomId,
+            cancellationToken);
+        var plan = await GetTariffPlanAsync(context, room, cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return plan;
+    }
+
+    /// <inheritdoc />
+    public async Task<TariffPlan> SaveTariffPlanForAdministratorAsync(
+        Guid userId,
+        Guid businessId,
+        Guid roomId,
+        long expectedVersion,
+        TariffPlan plan,
+        CancellationToken cancellationToken)
+    {
+        await using var context = await contextFactory.CreateDbContextAsync(cancellationToken);
+        await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
+        await EnsureAdministratorAsync(context, userId, businessId, cancellationToken);
+        var lockedIds = await LockRoomsAsync(context, businessId, [roomId], cancellationToken);
+        if (lockedIds.Count != 1)
+        {
+            throw new BusinessAccessDeniedException();
+        }
+
+        var room = await context.Rooms.SingleAsync(
+            candidate => candidate.BusinessId == businessId && candidate.Id == roomId,
+            cancellationToken);
+        if (expectedVersion < 0 || expectedVersion == long.MaxValue ||
+            room.TariffVersion != expectedVersion || plan.Version != expectedVersion + 1)
+        {
+            throw new TariffConflictException("pricing.versionConflict");
+        }
+
+        var existingRules = await context.TariffRules
+            .Where(rule => rule.BusinessId == businessId && rule.RoomId == roomId)
+            .ToListAsync(cancellationToken);
+        var existingCategories = await context.TariffCategories
+            .Where(category => category.BusinessId == businessId && category.RoomId == roomId)
+            .ToListAsync(cancellationToken);
+        context.TariffRules.RemoveRange(existingRules);
+        context.TariffCategories.RemoveRange(existingCategories);
+        await context.SaveChangesAsync(cancellationToken);
+
+        context.TariffCategories.AddRange(plan.Categories.Select(category => new TariffCategoryEntity
+        {
+            BusinessId = businessId,
+            RoomId = roomId,
+            Id = category.Id,
+            Name = category.Name,
+            MinimumDurationMinutes = category.MinimumDurationMinutes
+        }));
+        context.TariffRules.AddRange(plan.Rules.Select(rule => new TariffRuleEntity
+        {
+            BusinessId = businessId,
+            RoomId = roomId,
+            CategoryId = rule.CategoryId,
+            Day = rule.Day,
+            StartMinute = rule.StartMinute,
+            EndMinute = rule.EndMinute,
+            HourlyRate = rule.HourlyRate
+        }));
+        room.TariffVersion = plan.Version;
+        await context.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return plan;
+    }
+
+    /// <inheritdoc />
+    public async Task<PriceQuote> CalculateQuoteForAdministratorAsync(
+        Guid userId,
+        Guid businessId,
+        Guid roomId,
+        DateTimeOffset startUtc,
+        DateTimeOffset endUtc,
+        CancellationToken cancellationToken)
+    {
+        await using var context = await contextFactory.CreateDbContextAsync(cancellationToken);
+        await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
+        await EnsureAdministratorAsync(context, userId, businessId, cancellationToken);
+        var lockedIds = await LockRoomsAsync(context, businessId, [roomId], cancellationToken);
+        if (lockedIds.Count != 1)
+        {
+            throw new BusinessAccessDeniedException();
+        }
+
+        var room = await context.Rooms.SingleAsync(
+            candidate => candidate.BusinessId == businessId && candidate.Id == roomId,
+            cancellationToken);
+        var plan = await GetTariffPlanAsync(context, room, cancellationToken);
+        var timeZone = await GetBusinessTimeZoneAsync(context, businessId, cancellationToken);
+        PriceQuote quote = PriceCalculator.Calculate(startUtc, endUtc, timeZone, plan);
+        await transaction.CommitAsync(cancellationToken);
+        return quote;
     }
 
     /// <inheritdoc />
@@ -90,10 +204,15 @@ public sealed class EfBookingStore(IDbContextFactory<AppDbContext> contextFactor
         var schedule = await GetScheduleAsync(context, command.BusinessId, room.Id, cancellationToken);
         EnsureScheduleCoverage(command.LocalStart, command.LocalEnd, schedule);
         await EnsureNoOverlapAsync(context, command.BusinessId, room.Id, startUtc, endUtc, null, cancellationToken);
+        var tariffPlan = await GetTariffPlanAsync(context, room, cancellationToken);
+        var quote = PriceCalculator.Calculate(startUtc, endUtc, timeZone, tariffPlan);
+        EnsureQuoteConfirmed(command.ExpectedTariffVersion, quote);
 
+        var bookingId = Guid.NewGuid();
+        var priceSegments = CreatePriceSegments(command.BusinessId, bookingId, quote, tariffPlan);
         var booking = new BookingEntity
         {
-            Id = Guid.NewGuid(),
+            Id = bookingId,
             BusinessId = command.BusinessId,
             RoomId = room.Id,
             CreatedByUserId = userId,
@@ -103,9 +222,13 @@ public sealed class EfBookingStore(IDbContextFactory<AppDbContext> contextFactor
             Status = BookingStatus.Confirmed,
             Version = 1,
             IdempotencyKey = command.IdempotencyKey,
-            CreatedAtUtc = DateTimeOffset.UtcNow
+            CreatedAtUtc = DateTimeOffset.UtcNow,
+            TotalPrice = quote.Total,
+            PriceCurrency = quote.Currency,
+            TariffVersion = quote.TariffVersion
         };
         context.Bookings.Add(booking);
+        context.BookingPriceSegments.AddRange(priceSegments);
 
         try
         {
@@ -188,11 +311,23 @@ public sealed class EfBookingStore(IDbContextFactory<AppDbContext> contextFactor
         var schedule = await GetScheduleAsync(context, command.BusinessId, room.Id, cancellationToken);
         EnsureScheduleCoverage(command.LocalStart, command.LocalEnd, schedule);
         await EnsureNoOverlapAsync(context, command.BusinessId, room.Id, startUtc, endUtc, booking.Id, cancellationToken);
+        var tariffPlan = await GetTariffPlanAsync(context, room, cancellationToken);
+        var quote = PriceCalculator.Calculate(startUtc, endUtc, timeZone, tariffPlan);
+        EnsureQuoteConfirmed(command.ExpectedTariffVersion, quote);
+        var priorPriceSegments = await context.BookingPriceSegments
+            .Where(segment => segment.BusinessId == command.BusinessId && segment.BookingId == booking.Id)
+            .ToListAsync(cancellationToken);
+        context.BookingPriceSegments.RemoveRange(priorPriceSegments);
+        var priceSegments = CreatePriceSegments(command.BusinessId, booking.Id, quote, tariffPlan);
 
         booking.RoomId = room.Id;
         booking.StartUtc = startUtc;
         booking.EndUtc = endUtc;
         booking.Version++;
+        booking.TotalPrice = quote.Total;
+        booking.PriceCurrency = quote.Currency;
+        booking.TariffVersion = quote.TariffVersion;
+        context.BookingPriceSegments.AddRange(priceSegments);
         try
         {
             await context.SaveChangesAsync(cancellationToken);
@@ -354,6 +489,75 @@ public sealed class EfBookingStore(IDbContextFactory<AppDbContext> contextFactor
         return WeeklySchedule.Create(hours);
     }
 
+    /// <summary>Загружает категории и ставки зала в одну версионированную тарифную сетку.</summary>
+    /// <param name="context">Контекст базы данных.</param>
+    /// <param name="room">Заблокированная строка зала с актуальной версией сетки.</param>
+    /// <param name="cancellationToken">Токен отмены операции.</param>
+    /// <returns>Тарифный план зала.</returns>
+    private static async Task<TariffPlan> GetTariffPlanAsync(
+        AppDbContext context,
+        RoomEntity room,
+        CancellationToken cancellationToken)
+    {
+        var currency = await context.Businesses.AsNoTracking()
+            .Where(business => business.Id == room.BusinessId)
+            .Select(business => business.Currency)
+            .SingleOrDefaultAsync(cancellationToken) ?? throw new BusinessAccessDeniedException();
+        List<TariffCategory> categories = await context.TariffCategories.AsNoTracking()
+            .Where(category => category.BusinessId == room.BusinessId && category.RoomId == room.Id)
+            .OrderBy(category => category.MinimumDurationMinutes)
+            .Select(category => new TariffCategory(category.Id, category.Name, category.MinimumDurationMinutes))
+            .ToListAsync(cancellationToken);
+        List<TariffRule> rules = await context.TariffRules.AsNoTracking()
+            .Where(rule => rule.BusinessId == room.BusinessId && rule.RoomId == room.Id)
+            .OrderBy(rule => rule.Day)
+            .ThenBy(rule => rule.StartMinute)
+            .Select(rule => new TariffRule(rule.CategoryId, rule.Day, rule.StartMinute, rule.EndMinute, rule.HourlyRate))
+            .ToListAsync(cancellationToken);
+
+        return new TariffPlan(room.TariffVersion, currency, categories, rules);
+    }
+
+    /// <summary>Создаёт неизменяемые детали расчёта для снимка бронирования.</summary>
+    /// <param name="businessId">Идентификатор компании-владельца снимка.</param>
+    /// <param name="bookingId">Идентификатор бронирования-владельца снимка.</param>
+    /// <param name="quote">Подтверждённое предложение.</param>
+    /// <param name="plan">План, из которого получены названия категорий.</param>
+    /// <returns>Снимки сегментов в исходном порядке.</returns>
+    private static List<BookingPriceSegmentEntity> CreatePriceSegments(
+        Guid businessId,
+        Guid bookingId,
+        PriceQuote quote,
+        TariffPlan plan)
+    {
+        var categoryNames = plan.Categories.ToDictionary(category => category.Id, category => category.Name);
+        return [.. quote.Segments.Select((segment, sequence) => new BookingPriceSegmentEntity
+        {
+            BusinessId = businessId,
+            BookingId = bookingId,
+            Sequence = sequence,
+            StartUtc = segment.StartUtc,
+            EndUtc = segment.EndUtc,
+            CategoryId = segment.CategoryId,
+            CategoryName = categoryNames[segment.CategoryId],
+            Day = segment.Day,
+            HourlyRate = segment.HourlyRate,
+            Amount = segment.Amount
+        })];
+    }
+
+    /// <summary>Проверяет, что клиент подтверждает именно текущую версию показанного предложения.</summary>
+    /// <param name="expectedTariffVersion">Версия предложения, которую подтвердил пользователь.</param>
+    /// <param name="quote">Пересчитанное предложение под блокировкой зала.</param>
+    /// <exception cref="PriceConfirmationRequiredException">Нет подтверждённой версии или тарифная сетка изменилась.</exception>
+    private static void EnsureQuoteConfirmed(long? expectedTariffVersion, PriceQuote quote)
+    {
+        if (expectedTariffVersion != quote.TariffVersion)
+        {
+            throw new PriceConfirmationRequiredException(quote);
+        }
+    }
+
     /// <summary>Проверяет, что интервал полностью покрыт текущим расписанием зала.</summary>
     /// <param name="localStart">Локальное начало бронирования.</param>
     /// <param name="localEnd">Локальный конец бронирования.</param>
@@ -468,7 +672,7 @@ public sealed class EfBookingStore(IDbContextFactory<AppDbContext> contextFactor
     private static BookingCalendarItem ToCalendarItem(BookingEntity booking, string roomName)
     {
         return new BookingCalendarItem(booking.Id, booking.RoomId, roomName, booking.ClientName, booking.StartUtc, booking.EndUtc,
-            booking.Status, booking.Version);
+            booking.Status, booking.Version, booking.TotalPrice, booking.PriceCurrency);
     }
 
     /// <summary>Извлекает исключение PostgreSQL из ошибки сохранения EF Core.</summary>

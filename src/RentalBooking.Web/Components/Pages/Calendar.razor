@@ -1,8 +1,10 @@
 @page "/businesses/{BusinessId:guid}/calendar"
 @attribute [Authorize]
+@using RentalBooking.Core.Pricing
 @inject AuthenticationStateProvider AuthenticationStateProvider
 @inject BusinessManagementService BusinessManagement
 @inject BookingService Bookings
+@inject PricingService Pricing
 @inject NavigationManager NavigationManager
 @inject IStringLocalizer<SharedResource> Text
 
@@ -116,7 +118,21 @@
                                 }
                             </div>
                         </div>
-                        <button class="btn btn-primary mt-3" type="submit">@Text["booking.save"]</button>
+                        @if (_priceQuote is not null && IsQuoteCurrent())
+                        {
+                            <section class="alert alert-info mt-3" data-testid="price-quote" aria-live="polite">
+                                <h4 class="h6">@Text["pricing.quote"]</h4>
+                                <strong data-testid="quote-total">@FormatPrice(_priceQuote.Total) @Text["pricing.currency"]</strong>
+                                <ul class="mb-0 mt-2">
+                                    @foreach (var segment in _priceQuote.Segments)
+                                    {
+                                        <li>@FormatPriceSegment(segment)</li>
+                                    }
+                                </ul>
+                            </section>
+                        }
+                        <button class="btn btn-outline-primary mt-3" type="button" data-testid="calculate-price" @onclick="PreviewQuoteAsync">@Text["pricing.calculate"]</button>
+                        <button class="btn btn-primary mt-3 ms-2" type="submit" data-testid="confirm-booking" disabled="@(!IsQuoteCurrent())">@Text["booking.confirmPrice"]</button>
                         <button class="btn btn-outline-secondary mt-3 ms-2" type="button" @onclick="CloseEditor">@Text["common.cancel"]</button>
                     </EditForm>
                 </div>
@@ -155,6 +171,10 @@
                                                     <strong>@booking.ClientName</strong>
                                                     <div>@FormatBookingTime(booking)</div>
                                                     <small>@Text[$"booking.status.{booking.Status.ToString().ToLowerInvariant()}"]</small>
+                                                    @if (booking.TotalPrice is not null)
+                                                    {
+                                                        <div data-testid="booking-price"><small>@FormatPrice(booking.TotalPrice.Value) @Text["pricing.currency"]</small></div>
+                                                    }
                                                     @if (booking.Status != BookingStatus.Cancelled)
                                                     {
                                                         <div class="mt-2 d-flex gap-1">

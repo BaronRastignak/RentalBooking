@@ -83,6 +83,7 @@
   <data name="booking.utcOffset" xml:space="preserve"><value>Смещение относительно UTC</value></data>
   <data name="booking.chooseOffset" xml:space="preserve"><value>Выберите повторение времени</value></data>
   <data name="booking.save" xml:space="preserve"><value>Сохранить бронь</value></data>
+  <data name="booking.confirmPrice" xml:space="preserve"><value>Подтвердить цену и сохранить</value></data>
   <data name="booking.move" xml:space="preserve"><value>Перенести</value></data>
   <data name="booking.cancel" xml:space="preserve"><value>Отменить бронь</value></data>
   <data name="booking.status.pending" xml:space="preserve"><value>Ожидает подтверждения</value></data>
@@ -103,6 +104,41 @@
   <data name="booking.outsideWorkingHours" xml:space="preserve"><value>Бронь должна полностью укладываться в расписание зала каждого затронутого дня.</value></data>
   <data name="booking.versionConflict" xml:space="preserve"><value>Бронь уже изменилась. Обновите календарь и повторите попытку.</value></data>
   <data name="booking.cancelled" xml:space="preserve"><value>Отменённую бронь нельзя перенести.</value></data>
+  <data name="pricing.manage" xml:space="preserve"><value>Управление тарифами</value></data>
+  <data name="pricing.title" xml:space="preserve"><value>Тарифы зала</value></data>
+  <data name="pricing.description" xml:space="preserve"><value>Задайте почасовые ставки по локальному дню недели и времени. Категория брони выбирается по полной фактической длительности.</value></data>
+  <data name="pricing.version" xml:space="preserve"><value>Версия тарифа</value></data>
+  <data name="pricing.categories" xml:space="preserve"><value>Категории длительности</value></data>
+  <data name="pricing.category" xml:space="preserve"><value>Категория</value></data>
+  <data name="pricing.categoryName" xml:space="preserve"><value>Название категории</value></data>
+  <data name="pricing.minimumDuration" xml:space="preserve"><value>Минимальная длительность (минуты)</value></data>
+  <data name="pricing.addCategory" xml:space="preserve"><value>Добавить категорию</value></data>
+  <data name="pricing.removeCategory" xml:space="preserve"><value>Удалить категорию</value></data>
+  <data name="pricing.rules" xml:space="preserve"><value>Интервалы почасовых ставок</value></data>
+  <data name="pricing.day" xml:space="preserve"><value>День недели</value></data>
+  <data name="pricing.start" xml:space="preserve"><value>Начало</value></data>
+  <data name="pricing.end" xml:space="preserve"><value>Конец (не включая)</value></data>
+  <data name="pricing.hourlyRate" xml:space="preserve"><value>Ставка в час (RUB)</value></data>
+  <data name="pricing.addRule" xml:space="preserve"><value>Добавить интервал ставки</value></data>
+  <data name="pricing.removeRule" xml:space="preserve"><value>Удалить интервал ставки</value></data>
+  <data name="pricing.sortBy" xml:space="preserve"><value>Сортировать по: {0}</value></data>
+  <data name="pricing.save" xml:space="preserve"><value>Сохранить тарифную сетку</value></data>
+  <data name="pricing.reload" xml:space="preserve"><value>Загрузить актуальные тарифы</value></data>
+  <data name="pricing.quote" xml:space="preserve"><value>Предложение по цене</value></data>
+  <data name="pricing.currency" xml:space="preserve"><value>RUB</value></data>
+  <data name="pricing.calculate" xml:space="preserve"><value>Рассчитать цену</value></data>
+  <data name="pricing.quoteRequired" xml:space="preserve"><value>Сначала рассчитайте и проверьте предложение по цене.</value></data>
+  <data name="pricing.priceChanged" xml:space="preserve"><value>Тариф изменился. Проверьте обновлённое предложение и подтвердите его повторно.</value></data>
+  <data name="pricing.coverageMissing" xml:space="preserve"><value>Для части брони нет почасовой ставки. Сначала заполните тарифную сетку.</value></data>
+  <data name="pricing.rulesOverlap" xml:space="preserve"><value>Интервалы ставок одной категории в один день недели не должны пересекаться.</value></data>
+  <data name="pricing.rulesInvalid" xml:space="preserve"><value>Проверьте интервалы тарифа, категорию, день недели и неотрицательную ставку.</value></data>
+  <data name="pricing.categoriesInvalid" xml:space="preserve"><value>Названия категорий и пороги длительности должны быть корректными и уникальными.</value></data>
+  <data name="pricing.baseCategoryRequired" xml:space="preserve"><value>Добавьте одну категорию с порогом 0 минут для покрытия брони любой длительности.</value></data>
+  <data name="pricing.planInvalid" xml:space="preserve"><value>Тарифный план некорректен.</value></data>
+  <data name="pricing.intervalInvalid" xml:space="preserve"><value>Укажите положительный интервал бронирования с точностью до минуты.</value></data>
+  <data name="pricing.versionConflict" xml:space="preserve"><value>Тарифы изменились. Загрузите актуальную версию перед сохранением.</value></data>
+  <data name="pricing.versionInvalid" xml:space="preserve"><value>Версия тарифа некорректна.</value></data>
+  <data name="pricing.ruleTimeInvalid" xml:space="preserve"><value>Укажите корректные границы тарифного интервала с точностью до минуты.</value></data>
   <data name="notFound.title" xml:space="preserve"><value>Страница не найдена</value></data>
   <data name="notFound.message" xml:space="preserve"><value>Запрошенная страница не существует.</value></data>
 </root>

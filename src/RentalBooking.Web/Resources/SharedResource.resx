@@ -83,6 +83,7 @@
   <data name="booking.utcOffset" xml:space="preserve"><value>UTC offset</value></data>
   <data name="booking.chooseOffset" xml:space="preserve"><value>Choose an occurrence</value></data>
   <data name="booking.save" xml:space="preserve"><value>Save booking</value></data>
+  <data name="booking.confirmPrice" xml:space="preserve"><value>Confirm price and save</value></data>
   <data name="booking.move" xml:space="preserve"><value>Move</value></data>
   <data name="booking.cancel" xml:space="preserve"><value>Cancel booking</value></data>
   <data name="booking.status.pending" xml:space="preserve"><value>Pending</value></data>
@@ -103,6 +104,41 @@
   <data name="booking.outsideWorkingHours" xml:space="preserve"><value>The booking must fit the room schedule for every affected day.</value></data>
   <data name="booking.versionConflict" xml:space="preserve"><value>This booking changed elsewhere. Refresh the calendar and try again.</value></data>
   <data name="booking.cancelled" xml:space="preserve"><value>A cancelled booking cannot be moved.</value></data>
+  <data name="pricing.manage" xml:space="preserve"><value>Manage tariffs</value></data>
+  <data name="pricing.title" xml:space="preserve"><value>Room tariffs</value></data>
+  <data name="pricing.description" xml:space="preserve"><value>Set hourly rates by local weekday and time. A booking uses the category selected by its full elapsed duration.</value></data>
+  <data name="pricing.version" xml:space="preserve"><value>Tariff version</value></data>
+  <data name="pricing.categories" xml:space="preserve"><value>Duration categories</value></data>
+  <data name="pricing.category" xml:space="preserve"><value>Category</value></data>
+  <data name="pricing.categoryName" xml:space="preserve"><value>Category name</value></data>
+  <data name="pricing.minimumDuration" xml:space="preserve"><value>Minimum duration (minutes)</value></data>
+  <data name="pricing.addCategory" xml:space="preserve"><value>Add category</value></data>
+  <data name="pricing.removeCategory" xml:space="preserve"><value>Remove category</value></data>
+  <data name="pricing.rules" xml:space="preserve"><value>Hourly rate intervals</value></data>
+  <data name="pricing.day" xml:space="preserve"><value>Weekday</value></data>
+  <data name="pricing.start" xml:space="preserve"><value>Start</value></data>
+  <data name="pricing.end" xml:space="preserve"><value>End (exclusive)</value></data>
+  <data name="pricing.hourlyRate" xml:space="preserve"><value>Hourly rate (RUB)</value></data>
+  <data name="pricing.addRule" xml:space="preserve"><value>Add rate interval</value></data>
+  <data name="pricing.removeRule" xml:space="preserve"><value>Remove rate interval</value></data>
+  <data name="pricing.sortBy" xml:space="preserve"><value>Sort by {0}</value></data>
+  <data name="pricing.save" xml:space="preserve"><value>Save tariff grid</value></data>
+  <data name="pricing.reload" xml:space="preserve"><value>Reload current tariffs</value></data>
+  <data name="pricing.quote" xml:space="preserve"><value>Price offer</value></data>
+  <data name="pricing.currency" xml:space="preserve"><value>RUB</value></data>
+  <data name="pricing.calculate" xml:space="preserve"><value>Calculate price</value></data>
+  <data name="pricing.quoteRequired" xml:space="preserve"><value>Calculate and review a price offer before confirming the booking.</value></data>
+  <data name="pricing.priceChanged" xml:space="preserve"><value>The tariff changed. Review the updated offer and confirm again.</value></data>
+  <data name="pricing.coverageMissing" xml:space="preserve"><value>No hourly rate covers part of this booking. Complete the tariff grid first.</value></data>
+  <data name="pricing.rulesOverlap" xml:space="preserve"><value>Rate intervals in one category and weekday cannot overlap.</value></data>
+  <data name="pricing.rulesInvalid" xml:space="preserve"><value>Check each tariff interval, category, weekday, and non-negative hourly rate.</value></data>
+  <data name="pricing.categoriesInvalid" xml:space="preserve"><value>Category names and minimum durations must be valid and unique.</value></data>
+  <data name="pricing.baseCategoryRequired" xml:space="preserve"><value>Add exactly one category that starts at 0 minutes to cover all booking durations.</value></data>
+  <data name="pricing.planInvalid" xml:space="preserve"><value>The tariff plan is invalid.</value></data>
+  <data name="pricing.intervalInvalid" xml:space="preserve"><value>Enter a positive booking interval to the nearest minute.</value></data>
+  <data name="pricing.versionConflict" xml:space="preserve"><value>These tariffs changed elsewhere. Reload the current version before saving.</value></data>
+  <data name="pricing.versionInvalid" xml:space="preserve"><value>The tariff version is invalid.</value></data>
+  <data name="pricing.ruleTimeInvalid" xml:space="preserve"><value>Enter valid tariff times to the nearest minute.</value></data>
   <data name="notFound.title" xml:space="preserve"><value>Page not found</value></data>
   <data name="notFound.message" xml:space="preserve"><value>The requested page does not exist.</value></data>
 </root>

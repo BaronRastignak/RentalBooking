@@ -23,8 +23,17 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
     /// <summary>Возвращает набор записей недельного расписания залов.</summary>
     public DbSet<WorkingHoursEntity> WorkingHours => Set<WorkingHoursEntity>();
 
+    /// <summary>Возвращает категории тарифов залов.</summary>
+    public DbSet<TariffCategoryEntity> TariffCategories => Set<TariffCategoryEntity>();
+
+    /// <summary>Возвращает интервальные ставки тарифных категорий.</summary>
+    public DbSet<TariffRuleEntity> TariffRules => Set<TariffRuleEntity>();
+
     /// <summary>Возвращает набор бронирований.</summary>
     public DbSet<BookingEntity> Bookings => Set<BookingEntity>();
+
+    /// <summary>Возвращает сохранённые снимки сегментов стоимости бронирований.</summary>
+    public DbSet<BookingPriceSegmentEntity> BookingPriceSegments => Set<BookingPriceSegmentEntity>();
 
     /// <summary>Включает поддержку блокировок строк PostgreSQL для всех фабрик контекста.</summary>
     /// <param name="optionsBuilder">Параметры контекста базы данных.</param>
@@ -78,6 +87,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
             entity.HasKey(room => room.Id);
             entity.HasAlternateKey(room => new { room.BusinessId, room.Id });
             entity.Property(room => room.Name).HasMaxLength(100).IsRequired();
+            entity.Property(room => room.TariffVersion).HasDefaultValue(0L).IsConcurrencyToken();
             entity.HasIndex(room => new { room.BusinessId, room.Name }).IsUnique();
             entity.HasIndex(room => new { room.BusinessId, room.IsActive });
             entity.HasOne(room => room.Business)
@@ -102,14 +112,55 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
                 .OnDelete(DeleteBehavior.Cascade);
         });
 
+        modelBuilder.Entity<TariffCategoryEntity>(entity =>
+        {
+            entity.ToTable("tariff_categories", table => table.HasCheckConstraint(
+                "ck_tariff_categories_minimum_duration",
+                "\"MinimumDurationMinutes\" >= 0"));
+            entity.HasKey(category => new { category.BusinessId, category.RoomId, category.Id });
+            entity.Property(category => category.Name).HasMaxLength(80).IsRequired();
+            entity.HasIndex(category => new { category.BusinessId, category.RoomId, category.MinimumDurationMinutes }).IsUnique();
+            entity.HasOne<RoomEntity>()
+                .WithMany(room => room.TariffCategories)
+                .HasForeignKey(category => new { category.BusinessId, category.RoomId })
+                .HasPrincipalKey(room => new { room.BusinessId, room.Id })
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<TariffRuleEntity>(entity =>
+        {
+            entity.ToTable("tariff_rules", table => table.HasCheckConstraint(
+                "ck_tariff_rules_interval_and_rate",
+                "\"StartMinute\" >= 0 AND \"StartMinute\" < 1440 AND \"EndMinute\" > \"StartMinute\" AND \"EndMinute\" <= 1440 AND \"HourlyRate\" >= 0"));
+            entity.HasKey(rule => new
+            {
+                rule.BusinessId,
+                rule.RoomId,
+                rule.CategoryId,
+                rule.Day,
+                rule.StartMinute
+            });
+            entity.Property(rule => rule.Day).HasConversion<int>();
+            entity.Property(rule => rule.HourlyRate).HasPrecision(12, 2);
+            entity.HasOne(rule => rule.Category)
+                .WithMany(category => category.Rules)
+                .HasForeignKey(rule => new { rule.BusinessId, rule.RoomId, rule.CategoryId })
+                .HasPrincipalKey(category => new { category.BusinessId, category.RoomId, category.Id })
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
         modelBuilder.Entity<BookingEntity>(entity =>
         {
-            entity.ToTable("bookings");
+            entity.ToTable("bookings", table => table.HasCheckConstraint(
+                "ck_booking_price_snapshot",
+                "(\"TotalPrice\" IS NULL AND \"PriceCurrency\" IS NULL AND \"TariffVersion\" IS NULL) OR (\"TotalPrice\" >= 0 AND \"PriceCurrency\" = 'RUB' AND \"TariffVersion\" > 0)"));
             entity.HasKey(booking => booking.Id);
             entity.HasAlternateKey(booking => new { booking.BusinessId, booking.Id });
             entity.Property(booking => booking.ClientName).HasMaxLength(160).IsRequired();
             entity.Property(booking => booking.Status).HasConversion<string>().HasMaxLength(16).IsRequired();
             entity.Property(booking => booking.IdempotencyKey).HasMaxLength(100).IsRequired();
+            entity.Property(booking => booking.TotalPrice).HasPrecision(18, 2);
+            entity.Property(booking => booking.PriceCurrency).HasMaxLength(3);
             entity.Property(booking => booking.Version).IsConcurrencyToken();
             entity.HasIndex(booking => new { booking.BusinessId, booking.IdempotencyKey }).IsUnique();
             entity.HasIndex(booking => new { booking.BusinessId, booking.RoomId, booking.StartUtc, booking.EndUtc });
@@ -122,6 +173,22 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
                 .WithMany()
                 .HasForeignKey(booking => booking.CreatedByUserId)
                 .OnDelete(DeleteBehavior.Restrict);
+            entity.HasMany(booking => booking.PriceSegments)
+                .WithOne(segment => segment.Booking)
+                .HasForeignKey(segment => new { segment.BusinessId, segment.BookingId })
+                .HasPrincipalKey(booking => new { booking.BusinessId, booking.Id })
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<BookingPriceSegmentEntity>(entity =>
+        {
+            entity.ToTable("booking_price_segments", table => table.HasCheckConstraint(
+                "ck_booking_price_segments_interval_and_amount",
+                "\"EndUtc\" > \"StartUtc\" AND \"HourlyRate\" >= 0 AND \"Amount\" >= 0"));
+            entity.HasKey(segment => new { segment.BusinessId, segment.BookingId, segment.Sequence });
+            entity.Property(segment => segment.CategoryName).HasMaxLength(80).IsRequired();
+            entity.Property(segment => segment.HourlyRate).HasPrecision(12, 2);
+            entity.Property(segment => segment.Amount).HasPrecision(24, 12);
         });
     }
 }

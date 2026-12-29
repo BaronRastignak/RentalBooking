@@ -1,4 +1,5 @@
 using RentalBooking.Core.Businesses;
+using RentalBooking.Core.Pricing;
 
 namespace RentalBooking.Core.Bookings;
 
@@ -24,6 +25,10 @@ public enum BookingStatus
 /// <param name="EndUtc">Исключительная правая граница интервала в UTC.</param>
 /// <param name="Status">Текущий статус бронирования.</param>
 /// <param name="Version">Версия для оптимистичной защиты изменений.</param>
+/// <param name="TotalPrice">
+/// Сохранённое значение подтверждённой стоимости или <see langword="null"/> для брони предыдущей версии без цены.
+/// </param>
+/// <param name="PriceCurrency">Валюта стоимости брони или <see langword="null"/> для брони предыдущей версии.</param>
 public sealed record BookingCalendarItem(
     Guid Id,
     Guid RoomId,
@@ -32,7 +37,9 @@ public sealed record BookingCalendarItem(
     DateTimeOffset StartUtc,
     DateTimeOffset EndUtc,
     BookingStatus Status,
-    long Version);
+    long Version,
+    decimal? TotalPrice = null,
+    string? PriceCurrency = null);
 
 /// <summary>Описывает команду создания бронирования администратором.</summary>
 /// <param name="BusinessId">Идентификатор компании, доступ к которой проверяет сервер.</param>
@@ -43,6 +50,7 @@ public sealed record BookingCalendarItem(
 /// <param name="StartUtcOffset">Выбранное UTC-смещение начала для неоднозначного локального времени.</param>
 /// <param name="EndUtcOffset">Выбранное UTC-смещение конца для неоднозначного локального времени.</param>
 /// <param name="IdempotencyKey">Ключ повторного запроса создания.</param>
+/// <param name="ExpectedTariffVersion">Версия показанного и подтверждённого предложения.</param>
 public sealed record CreateBookingCommand(
     Guid BusinessId,
     Guid RoomId,
@@ -51,7 +59,8 @@ public sealed record CreateBookingCommand(
     DateTime LocalEnd,
     TimeSpan? StartUtcOffset,
     TimeSpan? EndUtcOffset,
-    string IdempotencyKey);
+    string IdempotencyKey,
+    long? ExpectedTariffVersion = null);
 
 /// <summary>Описывает команду переноса бронирования администратором.</summary>
 /// <param name="BusinessId">Идентификатор компании, доступ к которой проверяет сервер.</param>
@@ -62,6 +71,7 @@ public sealed record CreateBookingCommand(
 /// <param name="StartUtcOffset">Выбранное UTC-смещение начала для неоднозначного локального времени.</param>
 /// <param name="EndUtcOffset">Выбранное UTC-смещение конца для неоднозначного локального времени.</param>
 /// <param name="ExpectedVersion">Версия, которую администратор видел перед переносом.</param>
+/// <param name="ExpectedTariffVersion">Версия показанного и подтверждённого предложения.</param>
 public sealed record MoveBookingCommand(
     Guid BusinessId,
     Guid BookingId,
@@ -70,7 +80,8 @@ public sealed record MoveBookingCommand(
     DateTime LocalEnd,
     TimeSpan? StartUtcOffset,
     TimeSpan? EndUtcOffset,
-    long ExpectedVersion);
+    long ExpectedVersion,
+    long? ExpectedTariffVersion = null);
 
 /// <summary>Описывает команду окончательной отмены бронирования.</summary>
 /// <param name="BusinessId">Идентификатор компании, доступ к которой проверяет сервер.</param>

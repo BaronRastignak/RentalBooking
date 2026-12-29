@@ -66,4 +66,56 @@ public sealed class PostgresConstraintTests(PostgreSqlFixture fixture) : IClassF
         });
         await Assert.ThrowsAsync<DbUpdateException>(() => duplicateContext.SaveChangesAsync());
     }
+
+    /// <summary>Отклоняет пересекающиеся тарифные интервалы одной категории и локального дня.</summary>
+    [Fact]
+    public async Task OverlappingTariffIntervalsAreRejectedByPostgres()
+    {
+        await using var context = await fixture.ContextFactory.CreateDbContextAsync();
+        var business = new BusinessEntity
+        {
+            Id = Guid.NewGuid(),
+            Name = "Tariff constraint studio",
+            Slug = $"tariff-{Guid.NewGuid():N}",
+            TimeZoneId = "Europe/Moscow",
+            Currency = "RUB",
+            CreatedAtUtc = DateTimeOffset.UtcNow
+        };
+        var room = new RoomEntity { Id = Guid.NewGuid(), BusinessId = business.Id, Name = "Tariff room" };
+        var category = new TariffCategoryEntity
+        {
+            BusinessId = business.Id,
+            RoomId = room.Id,
+            Id = Guid.NewGuid(),
+            Name = "Hourly",
+            MinimumDurationMinutes = 0
+        };
+        context.Businesses.Add(business);
+        context.Rooms.Add(room);
+        context.TariffCategories.Add(category);
+        context.TariffRules.Add(new TariffRuleEntity
+        {
+            BusinessId = business.Id,
+            RoomId = room.Id,
+            CategoryId = category.Id,
+            Day = DayOfWeek.Monday,
+            StartMinute = 9 * 60,
+            EndMinute = 11 * 60,
+            HourlyRate = 600m
+        });
+        await context.SaveChangesAsync();
+
+        context.TariffRules.Add(new TariffRuleEntity
+        {
+            BusinessId = business.Id,
+            RoomId = room.Id,
+            CategoryId = category.Id,
+            Day = DayOfWeek.Monday,
+            StartMinute = 10 * 60,
+            EndMinute = 12 * 60,
+            HourlyRate = 900m
+        });
+
+        await Assert.ThrowsAsync<DbUpdateException>(() => context.SaveChangesAsync());
+    }
 }

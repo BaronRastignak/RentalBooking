@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Components;
 using RentalBooking.Core;
 using RentalBooking.Core.Bookings;
 using RentalBooking.Core.Businesses;
+using RentalBooking.Core.Pricing;
 
 namespace RentalBooking.Web.Components.Pages;
 
@@ -32,6 +33,12 @@ public partial class Calendar : IAsyncDisposable
 
     /// <summary>Возвращает или задаёт модель формы создания или переноса бронирования.</summary>
     private CalendarEditor _editor = new();
+
+    /// <summary>Возвращает или задаёт рассчитанную сумму, показанную администратору до фиксации.</summary>
+    private PriceQuote? _priceQuote;
+
+    /// <summary>Хранит параметры формы, для которых было рассчитано текущее предложение.</summary>
+    private QuoteDraft? _quotedDraft;
 
     /// <summary>Возвращает или задаёт текущую локальную дату начала календаря.</summary>
     private DateOnly _fromDate;
@@ -152,6 +159,8 @@ public partial class Calendar : IAsyncDisposable
     private void BeginCreate(Guid roomId, DateOnly date)
     {
         _editingBookingId = null;
+        _priceQuote = null;
+        _quotedDraft = null;
         _editor = new CalendarEditor
         {
             RoomId = roomId,
@@ -170,6 +179,8 @@ public partial class Calendar : IAsyncDisposable
         var localStart = TimeZoneInfo.ConvertTime(booking.StartUtc, _timeZone!);
         var localEnd = TimeZoneInfo.ConvertTime(booking.EndUtc, _timeZone!);
         _editingBookingId = booking.Id;
+        _priceQuote = null;
+        _quotedDraft = null;
         _editor = new CalendarEditor
         {
             ClientName = booking.ClientName,
@@ -185,12 +196,64 @@ public partial class Calendar : IAsyncDisposable
         _error = null;
     }
 
-    /// <summary>Сохраняет новую бронь или переносит выбранную бронь с проверкой серверных правил.</summary>
+    /// <summary>Рассчитывает актуальное предложение для текущих параметров формы.</summary>
+    private async Task PreviewQuoteAsync()
+    {
+        _error = null;
+        try
+        {
+            var localStart = _editor.LocalStart ?? throw new DomainValidationException("booking.localDateTimeInvalid");
+            var localEnd = _editor.LocalEnd ?? throw new DomainValidationException("booking.localDateTimeInvalid");
+            if (_editor.RoomId == Guid.Empty)
+            {
+                throw new DomainValidationException("booking.roomInactive");
+            }
+
+            var range = BookingTimeRules.ResolveRange(
+                localStart,
+                localEnd,
+                GetSelectedOffset(localStart, _editor.StartOffsetText),
+                GetSelectedOffset(localEnd, _editor.EndOffsetText),
+                _timeZone!);
+            _priceQuote = await Pricing.GetQuoteAsync(
+                _userId,
+                BusinessId,
+                _editor.RoomId,
+                range.StartUtc,
+                range.EndUtc);
+            _quotedDraft = CurrentQuoteDraft();
+        }
+        catch (DomainValidationException exception)
+        {
+            _priceQuote = null;
+            _quotedDraft = null;
+            _error = exception.Code;
+        }
+        catch (PricingValidationException exception)
+        {
+            _priceQuote = null;
+            _quotedDraft = null;
+            _error = exception.Code;
+        }
+        catch (BusinessAccessDeniedException)
+        {
+            _isAdministrator = false;
+            _error = "businesses.accessDenied";
+        }
+    }
+
+    /// <summary>Сохраняет новую бронь или переносит выбранную бронь с проверкой серверных правил и цены.</summary>
     private async Task SaveBookingAsync()
     {
         _error = null;
         try
         {
+            if (!IsQuoteCurrent() || _priceQuote is null)
+            {
+                _error = "pricing.quoteRequired";
+                return;
+            }
+
             var localStart = _editor.LocalStart ?? throw new DomainValidationException("booking.localDateTimeInvalid");
             var localEnd = _editor.LocalEnd ?? throw new DomainValidationException("booking.localDateTimeInvalid");
             var startOffset = GetSelectedOffset(_editor.LocalStart, _editor.StartOffsetText);
@@ -210,7 +273,8 @@ public partial class Calendar : IAsyncDisposable
                     localEnd,
                     startOffset,
                     endOffset,
-                    _editor.IdempotencyKey);
+                    _editor.IdempotencyKey,
+                    _priceQuote.TariffVersion);
                 await Bookings.CreateAsync(_userId, command);
             }
             else
@@ -223,12 +287,21 @@ public partial class Calendar : IAsyncDisposable
                     localEnd,
                     startOffset,
                     endOffset,
-                    _editor.ExpectedVersion);
+                    _editor.ExpectedVersion,
+                    _priceQuote.TariffVersion);
                 await Bookings.MoveAsync(_userId, command);
             }
 
             _showEditor = false;
+            _priceQuote = null;
+            _quotedDraft = null;
             await RefreshCalendarAsync();
+        }
+        catch (PriceConfirmationRequiredException exception)
+        {
+            _priceQuote = exception.Quote;
+            _quotedDraft = CurrentQuoteDraft();
+            _error = "pricing.priceChanged";
         }
         catch (DomainValidationException exception)
         {
@@ -236,6 +309,12 @@ public partial class Calendar : IAsyncDisposable
         }
         catch (BookingConflictException exception)
         {
+            _error = exception.Code;
+        }
+        catch (PricingValidationException exception)
+        {
+            _priceQuote = null;
+            _quotedDraft = null;
             _error = exception.Code;
         }
         catch (BusinessAccessDeniedException)
@@ -271,6 +350,45 @@ public partial class Calendar : IAsyncDisposable
     {
         _showEditor = false;
         _editingBookingId = null;
+        _priceQuote = null;
+        _quotedDraft = null;
+    }
+
+    /// <summary>Проверяет, что предложение соответствует всем влияющим на цену полям формы.</summary>
+    /// <returns><see langword="true"/>, если рассчитанное предложение остаётся актуальным.</returns>
+    private bool IsQuoteCurrent()
+    {
+        return _priceQuote is not null && _quotedDraft == CurrentQuoteDraft();
+    }
+
+    /// <summary>Возвращает актуальное состояние текущего интервала бронирования, влияющее на ставку.</summary>
+    /// <returns>Параметры, влияющие на расчёт ставки.</returns>
+    private QuoteDraft CurrentQuoteDraft()
+    {
+        return new QuoteDraft(
+            _editor.RoomId,
+            _editor.LocalStart,
+            _editor.LocalEnd,
+            _editor.StartOffsetText,
+            _editor.EndOffsetText);
+    }
+
+    /// <summary>Форматирует сумму с фиксированной валютой российского рубля.</summary>
+    /// <param name="amount">Сумма в рублях.</param>
+    /// <returns>Сумма с двумя десятичными знаками.</returns>
+    private static string FormatPrice(decimal amount)
+    {
+        return amount.ToString("N2", CultureInfo.CurrentCulture);
+    }
+
+    /// <summary>Форматирует локальный интервал, ставку и сумму одного сегмента предложения.</summary>
+    /// <param name="segment">Сегмент актуального предложения.</param>
+    /// <returns>Строка для отображения администратору.</returns>
+    private string FormatPriceSegment(PriceSegment segment)
+    {
+        var start = TimeZoneInfo.ConvertTime(segment.StartUtc, _timeZone!);
+        var end = TimeZoneInfo.ConvertTime(segment.EndUtc, _timeZone!);
+        return $"{start:dd.MM HH:mm}–{end:dd.MM HH:mm} · {FormatPrice(segment.HourlyRate)} ₽/ч · {FormatPrice(segment.Amount)} ₽";
     }
 
     /// <summary>Возвращает даты, попадающие в видимый дневной или недельный диапазон.</summary>
@@ -461,4 +579,17 @@ public partial class Calendar : IAsyncDisposable
     /// <param name="Value">Значение смещения для отправки форме.</param>
     /// <param name="Label">Локализуемая числовая подпись смещения.</param>
     private sealed record UtcOffsetOption(string Value, string Label);
+
+    /// <summary>Хранит параметры интервала, использованные для получения предложения цены.</summary>
+    /// <param name="RoomId">Идентификатор выбранного зала.</param>
+    /// <param name="LocalStart">Локальное начало бронирования.</param>
+    /// <param name="LocalEnd">Локальное окончание бронирования.</param>
+    /// <param name="StartOffsetText">Выбранное смещение начала неоднозначного времени.</param>
+    /// <param name="EndOffsetText">Выбранное смещение окончания неоднозначного времени.</param>
+    private sealed record QuoteDraft(
+        Guid RoomId,
+        DateTime? LocalStart,
+        DateTime? LocalEnd,
+        string StartOffsetText,
+        string EndOffsetText);
 }

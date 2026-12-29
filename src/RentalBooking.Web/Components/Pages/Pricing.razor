@@ -1,0 +1,552 @@
+@page "/businesses/{BusinessId:guid}/tariffs/{RoomId:guid}"
+@attribute [Authorize]
+@using System.Globalization
+@using System.Security.Claims
+@using RentalBooking.Core.Businesses
+@using RentalBooking.Core.Pricing
+@inject AuthenticationStateProvider AuthenticationStateProvider
+@inject BusinessManagementService BusinessManagement
+@inject PricingService TariffService
+@inject NavigationManager NavigationManager
+@inject IStringLocalizer<SharedResource> Text
+
+<PageTitle>@Text["pricing.title"] - @Text["app.title"]</PageTitle>
+
+<div class="container py-4">
+    <a href="/businesses/@BusinessId/rooms">← @Text["rooms.title"]</a>
+    @if (_business is not null)
+    {
+        <h1 class="mt-3">@_business.Name</h1>
+        <p>@Text["businesses.timeZone"]: @_business.TimeZoneId</p>
+    }
+    <h2 class="h3">@Text["pricing.title"]</h2>
+    <p>@Text["pricing.description"]</p>
+
+    @if (!string.IsNullOrWhiteSpace(_error))
+    {
+        <div class="alert alert-danger" role="alert">
+            @Text[_error]
+            @if (_versionConflict)
+            {
+                <button class="btn btn-sm btn-outline-danger ms-2" type="button" @onclick="ReloadPricingAsync">@Text["pricing.reload"]</button>
+            }
+        </div>
+    }
+
+    @if (!_isAdministrator)
+    {
+        <div class="alert alert-warning" role="alert">@Text["businesses.accessDenied"]</div>
+    }
+    else if (_plan is not null && _editor is not null)
+    {
+        <p data-testid="tariff-version">@Text["pricing.version"]: @_plan.Version</p>
+        <EditForm Model="_editor" FormName="tariff-editor">
+            <DataAnnotationsValidator />
+            <ValidationSummary />
+            <section class="card mb-4">
+                <div class="card-body">
+                    <h3 class="h5">@Text["pricing.categories"]</h3>
+                    @foreach (var category in _editor.Categories)
+                    {
+                        <div class="row g-2 align-items-end mb-3" @key="category.Id">
+                            <div class="col-12 col-md-6">
+                                <label class="form-label" for="@($"category-name-{category.Id}")">@Text["pricing.categoryName"]</label>
+                                <InputText id="@($"category-name-{category.Id}")" class="form-control" @bind-Value="category.Name" />
+                            </div>
+                            <div class="col-8 col-md-3">
+                                <label class="form-label" for="@($"category-duration-{category.Id}")">@Text["pricing.minimumDuration"]</label>
+                                <InputNumber id="@($"category-duration-{category.Id}")" class="form-control" min="0" @bind-Value="category.MinimumDurationMinutes" />
+                            </div>
+                            <div class="col-4 col-md-3">
+                                <button class="btn btn-outline-danger" type="button" @onclick="() => RemoveCategory(category)">@Text["pricing.removeCategory"]</button>
+                            </div>
+                        </div>
+                    }
+                    <button class="btn btn-outline-primary" type="button" @onclick="AddCategory">@Text["pricing.addCategory"]</button>
+                </div>
+            </section>
+
+            <section class="card mb-4">
+                <div class="card-body">
+                    <h3 class="h5">@Text["pricing.rules"]</h3>
+                    <div class="table-responsive">
+                        <table class="table table-bordered align-middle" data-testid="tariff-rules-table">
+                            <thead>
+                                <tr>
+                                    <th scope="col" aria-sort="@GetAriaSort(RuleSortColumn.Category)">
+                                        <button class="btn btn-link p-0 text-start text-decoration-none" type="button"
+                                                aria-label="@GetSortLabel(RuleSortColumn.Category)" title="@GetSortLabel(RuleSortColumn.Category)"
+                                                @onclick="() => SortRules(RuleSortColumn.Category)">
+                                            @Text["pricing.category"] <span aria-hidden="true">@GetSortIndicator(RuleSortColumn.Category)</span>
+                                        </button>
+                                    </th>
+                                    <th scope="col" aria-sort="@GetAriaSort(RuleSortColumn.Day)">
+                                        <button class="btn btn-link p-0 text-start text-decoration-none" type="button"
+                                                aria-label="@GetSortLabel(RuleSortColumn.Day)" title="@GetSortLabel(RuleSortColumn.Day)"
+                                                @onclick="() => SortRules(RuleSortColumn.Day)">
+                                            @Text["pricing.day"] <span aria-hidden="true">@GetSortIndicator(RuleSortColumn.Day)</span>
+                                        </button>
+                                    </th>
+                                    <th scope="col" aria-sort="@GetAriaSort(RuleSortColumn.Start)">
+                                        <button class="btn btn-link p-0 text-start text-decoration-none" type="button"
+                                                aria-label="@GetSortLabel(RuleSortColumn.Start)" title="@GetSortLabel(RuleSortColumn.Start)"
+                                                @onclick="() => SortRules(RuleSortColumn.Start)">
+                                            @Text["pricing.start"] <span aria-hidden="true">@GetSortIndicator(RuleSortColumn.Start)</span>
+                                        </button>
+                                    </th>
+                                    <th scope="col" aria-sort="@GetAriaSort(RuleSortColumn.End)">
+                                        <button class="btn btn-link p-0 text-start text-decoration-none" type="button"
+                                                aria-label="@GetSortLabel(RuleSortColumn.End)" title="@GetSortLabel(RuleSortColumn.End)"
+                                                @onclick="() => SortRules(RuleSortColumn.End)">
+                                            @Text["pricing.end"] <span aria-hidden="true">@GetSortIndicator(RuleSortColumn.End)</span>
+                                        </button>
+                                    </th>
+                                    <th scope="col" aria-sort="@GetAriaSort(RuleSortColumn.HourlyRate)">
+                                        <button class="btn btn-link p-0 text-start text-decoration-none" type="button"
+                                                aria-label="@GetSortLabel(RuleSortColumn.HourlyRate)" title="@GetSortLabel(RuleSortColumn.HourlyRate)"
+                                                @onclick="() => SortRules(RuleSortColumn.HourlyRate)">
+                                            @Text["pricing.hourlyRate"] <span aria-hidden="true">@GetSortIndicator(RuleSortColumn.HourlyRate)</span>
+                                        </button>
+                                    </th>
+                                    <th scope="col"><span class="visually-hidden">@Text["pricing.removeRule"]</span></th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var (index, rule) in GetSortedRules())
+                                {
+                                    <tr @key="rule" data-rule-day="@rule.Day" data-testid="tariff-rule-row">
+                                        <td>
+                                            <InputSelect id="@($"rule-category-{index}")" class="form-select" aria-label="@Text["pricing.category"]" @bind-Value="rule.CategoryId">
+                                                @foreach (var category in _editor.Categories)
+                                                {
+                                                    <option value="@category.Id">@category.Name</option>
+                                                }
+                                            </InputSelect>
+                                        </td>
+                                        <td>
+                                            <InputSelect id="@($"rule-day-{index}")" class="form-select" aria-label="@Text["pricing.day"]" @bind-Value="rule.Day">
+                                                @foreach (var day in Weekdays)
+                                                {
+                                                    <option value="@day">@Text[$"day.{(int)day}"]</option>
+                                                }
+                                            </InputSelect>
+                                        </td>
+                                        <td>
+                                            <input id="@($"rule-start-{index}")" class="form-control" type="time" step="60" aria-label="@Text["pricing.start"]" value="@rule.StartTime" @onchange="args => rule.StartTime = args.Value?.ToString() ?? string.Empty" />
+                                        </td>
+                                        <td>
+                                            <input id="@($"rule-end-{index}")" class="form-control" type="time" step="60" aria-label="@Text["pricing.end"]" value="@rule.EndTime" @onchange="args => rule.EndTime = args.Value?.ToString() ?? string.Empty" />
+                                        </td>
+                                        <td>
+                                            <InputNumber id="@($"rule-rate-{index}")" class="form-control" min="0" step="0.01" aria-label="@Text["pricing.hourlyRate"]" @bind-Value="rule.HourlyRate" />
+                                        </td>
+                                        <td>
+                                            <button class="btn btn-outline-danger" type="button" aria-label="@Text["pricing.removeRule"]" @onclick="() => RemoveRule(rule)">×</button>
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                    <button class="btn btn-outline-primary" type="button" @onclick="AddRule">@Text["pricing.addRule"]</button>
+                </div>
+            </section>
+
+            <button class="btn btn-primary" type="button" @onclick="SavePricingAsync" disabled="@_versionConflict" data-testid="save-tariffs">@Text["pricing.save"]</button>
+        </EditForm>
+    }
+</div>
+
+@code {
+    /// <summary>Возвращает или задаёт идентификатор компании из маршрута.</summary>
+    [Parameter]
+    public Guid BusinessId { get; set; }
+
+    /// <summary>Возвращает или задаёт идентификатор зала из маршрута.</summary>
+    [Parameter]
+    public Guid RoomId { get; set; }
+
+    /// <summary>Хранит компанию, для которой редактируется тарифный план.</summary>
+    private BusinessSummary? _business;
+
+    /// <summary>Хранит актуальный сохранённый план с его версией.</summary>
+    private TariffPlan? _plan;
+
+    /// <summary>Хранит пользовательские изменения категорий и интервалов ставок.</summary>
+    private TariffEditor? _editor;
+
+    /// <summary>Хранит код ошибки доступа, проверки данных или конфликта тарифа.</summary>
+    private string? _error;
+
+    /// <summary>Показывает, разрешено ли пользователю управлять выбранной компанией.</summary>
+    private bool _isAdministrator;
+
+    /// <summary>Показывает, что пользователь редактирует устаревшую версию тарифов.</summary>
+    private bool _versionConflict;
+
+    /// <summary>Хранит столбец, по которому отсортированы интервальные ставки.</summary>
+    private RuleSortColumn? _sortColumn;
+
+    /// <summary>Показывает обратный порядок текущей сортировки.</summary>
+    private bool _sortDescending;
+
+    /// <summary>Возвращает дни недели в календарном порядке от понедельника до воскресенья.</summary>
+    private static readonly DayOfWeek[] Weekdays = Enum.GetValues<DayOfWeek>()
+        .OrderBy(WeekdayOrder.GetSortKey)
+        .ToArray();
+
+
+    /// <summary>Хранит идентификатор пользователя из доверенного principal.</summary>
+    private Guid _userId;
+
+    /// <inheritdoc />
+    protected override async Task OnInitializedAsync()
+    {
+        var state = await AuthenticationStateProvider.GetAuthenticationStateAsync();
+        if (!Guid.TryParse(state.User.FindFirstValue(ClaimTypes.NameIdentifier), out _userId))
+        {
+            NavigationManager.NavigateTo("/login", forceLoad: true);
+            return;
+        }
+
+        await LoadPricingAsync();
+    }
+
+    /// <summary>Перечитывает компанию, зал и тарифный план после авторизованной серверной проверки.</summary>
+    private async Task LoadPricingAsync()
+    {
+        try
+        {
+            IReadOnlyList<BusinessSummary> businesses = await BusinessManagement.GetBusinessesAsync(_userId);
+            _business = businesses.SingleOrDefault(business => business.Id == BusinessId);
+            if (_business is null)
+            {
+                _isAdministrator = false;
+                return;
+            }
+
+            IReadOnlyList<RoomSummary> rooms = await BusinessManagement.GetRoomsAsync(_userId, BusinessId);
+            if (rooms.All(room => room.Id != RoomId))
+            {
+                _isAdministrator = false;
+                return;
+            }
+
+            _plan = await TariffService.GetTariffPlanAsync(_userId, BusinessId, RoomId);
+            _editor = TariffEditor.From(_plan);
+            _isAdministrator = true;
+            _versionConflict = false;
+            _error = null;
+        }
+        catch (BusinessAccessDeniedException)
+        {
+            _isAdministrator = false;
+            _error = "businesses.accessDenied";
+        }
+    }
+
+    /// <summary>Заменяет форму тарифами, которые сейчас сохранены на сервере.</summary>
+    private Task ReloadPricingAsync()
+    {
+        return LoadPricingAsync();
+    }
+
+    /// <summary>Возвращает строки тарифной таблицы в выбранном порядке, сохраняя исходные индексы полей.</summary>
+    /// <returns>Отсортированные пары исходного индекса и объекта интервала.</returns>
+    private IEnumerable<(int Index, RuleEditor Rule)> GetSortedRules()
+    {
+        IEnumerable<(int Index, RuleEditor Rule)> rows = _editor!.Rules
+            .Select((rule, index) => (Index: index, Rule: rule));
+
+        return _sortColumn switch
+        {
+            RuleSortColumn.Category => SortRuleRows(rows, row => GetCategoryName(row.Rule.CategoryId), StringComparer.CurrentCultureIgnoreCase),
+            RuleSortColumn.Day => SortRuleRows(rows, row => WeekdayOrder.GetSortKey(row.Rule.Day)),
+            RuleSortColumn.Start => SortRuleRows(rows, row => row.Rule.StartTime, StringComparer.Ordinal),
+            RuleSortColumn.End => SortRuleRows(rows, row => row.Rule.EndTime, StringComparer.Ordinal),
+            RuleSortColumn.HourlyRate => SortRuleRows(rows, row => row.Rule.HourlyRate),
+            _ => rows
+        };
+    }
+
+    /// <summary>Сортирует интервалы по выбранному столбцу, переключая направление при повторном выборе.</summary>
+    /// <param name="column">Столбец тарифной таблицы.</param>
+    private void SortRules(RuleSortColumn column)
+    {
+        if (_sortColumn == column)
+        {
+            _sortDescending = !_sortDescending;
+        }
+        else
+        {
+            _sortDescending = false;
+        }
+
+        _sortColumn = column;
+    }
+
+    /// <summary>Сортирует строки по ключу с исходным индексом как стабильным разрешением равенств.</summary>
+    /// <typeparam name="TKey">Тип ключа сортировки.</typeparam>
+    /// <param name="rows">Строки тарифной таблицы.</param>
+    /// <param name="keySelector">Функция получения ключа сортировки.</param>
+    /// <param name="comparer">Необязательное правило сравнения ключей.</param>
+    /// <returns>Строки с устойчивым порядком для одинаковых ключей.</returns>
+    private IEnumerable<(int Index, RuleEditor Rule)> SortRuleRows<TKey>(
+        IEnumerable<(int Index, RuleEditor Rule)> rows,
+        Func<(int Index, RuleEditor Rule), TKey> keySelector,
+        IComparer<TKey>? comparer = null)
+    {
+        return _sortDescending
+            ? rows.OrderByDescending(keySelector, comparer).ThenBy(row => row.Index)
+            : rows.OrderBy(keySelector, comparer).ThenBy(row => row.Index);
+    }
+
+    /// <summary>Возвращает название категории, связанной с интервалом тарифа.</summary>
+    /// <param name="categoryId">Идентификатор категории.</param>
+    /// <returns>Название категории или пустая строка для несвязанного идентификатора.</returns>
+    private string GetCategoryName(Guid categoryId)
+    {
+        return _editor!.Categories.FirstOrDefault(category => category.Id == categoryId)?.Name ?? string.Empty;
+    }
+
+
+    /// <summary>Возвращает ARIA-состояние заголовка столбца.</summary>
+    /// <param name="column">Столбец тарифной таблицы.</param>
+    /// <returns>Направление сортировки или значение отсутствия сортировки.</returns>
+    private string GetAriaSort(RuleSortColumn column)
+    {
+        if (_sortColumn != column)
+        {
+            return "none";
+        }
+
+        return _sortDescending ? "descending" : "ascending";
+    }
+
+    /// <summary>Возвращает стрелку активного направления сортировки.</summary>
+    /// <param name="column">Столбец тарифной таблицы.</param>
+    /// <returns>Стрелка направления или пустая строка для неактивного столбца.</returns>
+    private string GetSortIndicator(RuleSortColumn column)
+    {
+        if (_sortColumn != column)
+        {
+            return string.Empty;
+        }
+
+        return _sortDescending ? "▼" : "▲";
+    }
+
+    /// <summary>Возвращает локализованную доступную подпись для сортировки столбца.</summary>
+    /// <param name="column">Столбец тарифной таблицы.</param>
+    /// <returns>Подпись действия сортировки.</returns>
+    private string GetSortLabel(RuleSortColumn column)
+    {
+        var resourceKey = column switch
+        {
+            RuleSortColumn.Category => "pricing.category",
+            RuleSortColumn.Day => "pricing.day",
+            RuleSortColumn.Start => "pricing.start",
+            RuleSortColumn.End => "pricing.end",
+            RuleSortColumn.HourlyRate => "pricing.hourlyRate",
+            _ => "pricing.rules"
+        };
+
+        return Text["pricing.sortBy", Text[resourceKey].Value].Value;
+    }
+
+    /// <summary>Добавляет черновую категорию, которую администратор заполнит до сохранения.</summary>
+    private void AddCategory()
+    {
+        var minimumDurationMinutes = _editor!.Categories.Count == 0
+            ? 0
+            : _editor.Categories.Max(category => category.MinimumDurationMinutes) + 60;
+        _editor.Categories.Add(new CategoryEditor(Guid.NewGuid(), string.Empty, minimumDurationMinutes));
+    }
+
+    /// <summary>Удаляет категорию и все её несохранённые интервальные ставки.</summary>
+    /// <param name="category">Категория, которую удаляет администратор.</param>
+    private void RemoveCategory(CategoryEditor category)
+    {
+        _editor!.Categories.Remove(category);
+        _editor.Rules.RemoveAll(rule => rule.CategoryId == category.Id);
+    }
+
+    /// <summary>Добавляет ставку для выбранной категории и первого дня недели.</summary>
+    private void AddRule()
+    {
+        if (_editor!.Categories.Count == 0)
+        {
+            AddCategory();
+        }
+
+        _editor.Rules.Add(new RuleEditor(_editor.Categories[0].Id, DayOfWeek.Monday, "09:00", "10:00", 0m));
+    }
+
+    /// <summary>Удаляет ставку из черновой сетки.</summary>
+    /// <param name="rule">Интервал ставки, который удаляет администратор.</param>
+    private void RemoveRule(RuleEditor rule)
+    {
+        _editor!.Rules.Remove(rule);
+    }
+
+    /// <summary>Проверяет и атомарно сохраняет тарифную сетку под новой версией.</summary>
+    private async Task SavePricingAsync()
+    {
+        _error = null;
+        _versionConflict = false;
+        try
+        {
+            List<TariffCategory> categories = [.. _editor!.Categories.Select(category =>
+                new TariffCategory(category.Id, category.Name, category.MinimumDurationMinutes))];
+            List<TariffRule> rules = [.. _editor.Rules.Select(rule => new TariffRule(
+                rule.CategoryId,
+                rule.Day,
+                ParseTime(rule.StartTime),
+                ParseEndTime(rule.EndTime),
+                rule.HourlyRate))];
+            _plan = await TariffService.SaveTariffPlanAsync(
+                _userId,
+                BusinessId,
+                RoomId,
+                _plan!.Version,
+                categories,
+                rules);
+            _editor = TariffEditor.From(_plan);
+        }
+        catch (PricingValidationException exception)
+        {
+            _error = exception.Code;
+        }
+        catch (TariffConflictException exception)
+        {
+            _versionConflict = true;
+            _error = exception.Code;
+        }
+        catch (BusinessAccessDeniedException)
+        {
+            _isAdministrator = false;
+            _error = "businesses.accessDenied";
+        }
+    }
+
+    /// <summary>Преобразует введённое локальное время в минуту суток.</summary>
+    /// <param name="value">Время в формате HH:mm.</param>
+    /// <returns>Число минут от полуночи.</returns>
+    private static int ParseTime(string value)
+    {
+        if (!TimeOnly.TryParse(value, CultureInfo.InvariantCulture, DateTimeStyles.None, out var time))
+        {
+            throw new PricingValidationException("pricing.ruleTimeInvalid");
+        }
+
+        return time.Hour * 60 + time.Minute;
+    }
+
+    /// <summary>Преобразует локальный конец суток или время завершения ставки.</summary>
+    /// <param name="value">Время в формате HH:mm.</param>
+    /// <returns>Число минут от начала дня, где 1440 означает конец суток.</returns>
+    private static int ParseEndTime(string value)
+    {
+        return value == "00:00" ? 1440 : ParseTime(value);
+    }
+
+    /// <summary>Хранит поля формы одной категории тарифа.</summary>
+    /// <param name="id">Идентификатор категории.</param>
+    /// <param name="name">Название категории.</param>
+    /// <param name="minimumDurationMinutes">Минимальная длительность в минутах.</param>
+    private sealed class CategoryEditor(Guid id, string name, int minimumDurationMinutes)
+    {
+        /// <summary>Возвращает идентификатор категории.</summary>
+        public Guid Id { get; } = id;
+
+        /// <summary>Возвращает или задаёт название категории.</summary>
+        public string Name { get; set; } = name;
+
+        /// <summary>Возвращает или задаёт порог полной длительности в минутах.</summary>
+        public int MinimumDurationMinutes { get; set; } = minimumDurationMinutes;
+    }
+
+    /// <summary>Хранит редактируемую временную ставку.</summary>
+    /// <param name="categoryId">Идентификатор категории.</param>
+    /// <param name="day">Локальный день недели.</param>
+    /// <param name="startTime">Начало интервала в формате HH:mm.</param>
+    /// <param name="endTime">Исключительный конец интервала в формате HH:mm.</param>
+    /// <param name="hourlyRate">Почасовая ставка в рублях.</param>
+    private sealed class RuleEditor(Guid categoryId, DayOfWeek day, string startTime, string endTime, decimal hourlyRate)
+    {
+        /// <summary>Возвращает или задаёт идентификатор категории.</summary>
+        public Guid CategoryId { get; set; } = categoryId;
+
+        /// <summary>Возвращает или задаёт локальный день недели.</summary>
+        public DayOfWeek Day { get; set; } = day;
+
+        /// <summary>Возвращает или задаёт начало интервала.</summary>
+        public string StartTime { get; set; } = startTime;
+
+        /// <summary>Возвращает или задаёт конец интервала.</summary>
+        public string EndTime { get; set; } = endTime;
+
+        /// <summary>Возвращает или задаёт ставку в рублях за час.</summary>
+        public decimal HourlyRate { get; set; } = hourlyRate;
+    }
+
+    /// <summary>Определяет столбец сортировки интервалов тарифной таблицы.</summary>
+    private enum RuleSortColumn
+    {
+        /// <summary>Название категории длительности.</summary>
+        Category,
+
+        /// <summary>День недели в календарном порядке.</summary>
+        Day,
+
+        /// <summary>Локальное начало тарифного интервала.</summary>
+        Start,
+
+        /// <summary>Локальный конец тарифного интервала.</summary>
+        End,
+
+        /// <summary>Почасовая ставка в рублях.</summary>
+        HourlyRate
+    }
+
+    /// <summary>Содержит изменяемые коллекции категорий и правил для формы тарифов.</summary>
+    private sealed class TariffEditor
+    {
+        /// <summary>Возвращает редактируемые категории тарифной сетки.</summary>
+        public List<CategoryEditor> Categories { get; } = [];
+
+        /// <summary>Возвращает редактируемые интервальные ставки тарифной сетки.</summary>
+        public List<RuleEditor> Rules { get; } = [];
+
+        /// <summary>Создаёт черновик формы из сохранённой тарифной сетки.</summary>
+        /// <param name="plan">План тарифов, загруженный сервером.</param>
+        /// <returns>Редактируемая модель формы.</returns>
+        public static TariffEditor From(TariffPlan plan)
+        {
+            TariffEditor editor = new();
+            if (plan.Categories.Count == 0)
+            {
+                editor.Categories.Add(new CategoryEditor(Guid.NewGuid(), string.Empty, 0));
+                return editor;
+            }
+
+            editor.Categories.AddRange(plan.Categories.Select(category =>
+                new CategoryEditor(category.Id, category.Name, category.MinimumDurationMinutes)));
+            editor.Rules.AddRange(plan.Rules.Select(rule => new RuleEditor(
+                rule.CategoryId,
+                rule.Day,
+                FormatTime(rule.StartMinute),
+                FormatTime(rule.EndMinute),
+                rule.HourlyRate)));
+            return editor;
+        }
+
+        /// <summary>Форматирует минуту суток в отображаемое значение HTML time input.</summary>
+        /// <param name="minute">Минута суток от 0 до 1440.</param>
+        /// <returns>Время в формате HH:mm.</returns>
+        private static string FormatTime(int minute)
+        {
+            return minute == 1440 ? "00:00" : $"{minute / 60:00}:{minute % 60:00}";
+        }
+    }
+}
