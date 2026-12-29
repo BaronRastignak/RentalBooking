@@ -39,8 +39,10 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddScoped<IBookingStore>(provider => provider.GetRequiredService<EfBookingStore>());
         services.AddScoped<IPricingStore>(provider => provider.GetRequiredService<EfBookingStore>());
         services.AddScoped<IOutboxStore, EfOutboxStore>();
+        services.AddScoped<IIncomingIntegrationStore, EfIncomingIntegrationStore>();
         services.AddScoped<BusinessManagementService>();
         services.AddScoped<BookingService>();
+        services.AddScoped<IntegrationService>();
         services.AddScoped<PricingService>();
         services.AddScoped<UserAccountService>();
         return services;

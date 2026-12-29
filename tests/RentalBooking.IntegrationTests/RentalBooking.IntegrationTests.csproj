@@ -18,6 +18,9 @@
     <ProjectReference Include="..\..\src\RentalBooking.Core\RentalBooking.Core.csproj" />
     <ProjectReference Include="..\..\src\RentalBooking.Infrastructure\RentalBooking.Infrastructure.csproj" />
     <ProjectReference Include="..\..\src\RentalBooking.ExternalDemo\RentalBooking.ExternalDemo.csproj" />
+    <ProjectReference Include="..\..\src\RentalBooking.Web\RentalBooking.Web.csproj">
+      <Aliases>RentalBookingWeb</Aliases>
+    </ProjectReference>
   </ItemGroup>
 
   <ItemGroup>

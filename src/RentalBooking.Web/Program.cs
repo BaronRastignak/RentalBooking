@@ -1,13 +1,21 @@
 using System.Globalization;
+using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Localization;
 using RentalBooking.Core.Identity;
 using RentalBooking.Infrastructure;
 using RentalBooking.Infrastructure.Persistence;
+using RentalBooking.Web;
 using RentalBooking.Web.Components;
 using RentalBooking.Web.Endpoints;
 using RentalBooking.Web.Identity;
 using Microsoft.EntityFrameworkCore;
+
+if (args is ["--health-probe"])
+{
+    Environment.ExitCode = await HealthProbe.RunAsync();
+    return;
+}
 
 var builder = WebApplication.CreateBuilder(args);
 var demoModeEnabled = builder.Configuration.GetValue("DemoMode:Enabled", false);
@@ -39,6 +47,8 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
         options.LoginPath = "/login";
     });
 builder.Services.AddAuthorization();
+builder.Services.ConfigureHttpJsonOptions(options =>
+    options.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 builder.Services.AddCascadingAuthenticationState();
 builder.Services.AddRazorPages();
 builder.Services.AddAntiforgery(options =>
@@ -105,6 +115,7 @@ app.MapGet("/health/ready", async (IDbContextFactory<AppDbContext> contextFactor
 
 app.MapAuthEndpoints();
 app.MapLocalizationEndpoints();
+app.MapIntegrationEndpoints();
 app.MapRazorPages();
 app.MapStaticAssets();
 app.MapRazorComponents<App>()

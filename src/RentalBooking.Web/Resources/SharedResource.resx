@@ -172,4 +172,8 @@
   <data name="integration.occurred" xml:space="preserve"><value>Created (UTC)</value></data>
   <data name="integration.error" xml:space="preserve"><value>Last error</value></data>
   <data name="integration.retry" xml:space="preserve"><value>Retry delivery</value></data>
+  <data name="integration.incomingTitle" xml:space="preserve"><value>Incoming API</value></data>
+  <data name="integration.incomingDescription" xml:space="preserve"><value>Create a separate secret for this business. Only its hash is stored; the value is shown once after it is issued.</value></data>
+  <data name="integration.createSecret" xml:space="preserve"><value>Create or rotate secret</value></data>
+  <data name="integration.secretOnce" xml:space="preserve"><value>Copy the secret now. It cannot be viewed again after you leave this page.</value></data>
 </root>

@@ -224,6 +224,78 @@ namespace RentalBooking.Infrastructure.Persistence.Migrations
                     b.ToTable("external_demo_events", (string)null);
                 });
 
+            modelBuilder.Entity("RentalBooking.Infrastructure.Persistence.IntegrationConnectionEntity", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("BusinessId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("IsEnabled")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)");
+
+                    b.Property<string>("SecretHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SecretHash")
+                        .IsUnique();
+
+                    b.HasIndex("BusinessId", "Name")
+                        .IsUnique();
+
+                    b.ToTable("integration_connections", (string)null);
+                });
+
+            modelBuilder.Entity("RentalBooking.Infrastructure.Persistence.IntegrationInboxMessageEntity", b =>
+                {
+                    b.Property<Guid>("IntegrationConnectionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("EventId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("BookingId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ContentHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("EventJson")
+                        .IsRequired()
+                        .HasColumnType("jsonb");
+
+                    b.Property<DateTimeOffset?>("ProcessedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset>("ReceivedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("ResultJson")
+                        .HasColumnType("jsonb");
+
+                    b.HasKey("IntegrationConnectionId", "EventId");
+
+                    b.HasIndex("ReceivedAtUtc");
+
+                    b.ToTable("integration_inbox_messages", (string)null);
+                });
+
             modelBuilder.Entity("RentalBooking.Infrastructure.Persistence.OutboxMessageEntity", b =>
                 {
                     b.Property<Guid>("EventId")
@@ -482,6 +554,24 @@ namespace RentalBooking.Infrastructure.Persistence.Migrations
                     b.Navigation("Business");
 
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("RentalBooking.Infrastructure.Persistence.IntegrationConnectionEntity", b =>
+                {
+                    b.HasOne("RentalBooking.Infrastructure.Persistence.BusinessEntity", null)
+                        .WithMany()
+                        .HasForeignKey("BusinessId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("RentalBooking.Infrastructure.Persistence.IntegrationInboxMessageEntity", b =>
+                {
+                    b.HasOne("RentalBooking.Infrastructure.Persistence.IntegrationConnectionEntity", null)
+                        .WithMany()
+                        .HasForeignKey("IntegrationConnectionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("RentalBooking.Infrastructure.Persistence.RoomEntity", b =>

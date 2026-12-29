@@ -15,4 +15,22 @@
   <data name="booking" xml:space="preserve"><value>Бронирование</value></data>
   <data name="version" xml:space="preserve"><value>Версия</value></data>
   <data name="receivedUtc" xml:space="preserve"><value>Получено (UTC)</value></data>
+  <data name="incoming.title" xml:space="preserve"><value>Входящая интеграция бронирований</value></data>
+  <data name="incoming.hint" xml:space="preserve"><value>Укажите идентификатор брони и версию из запроса чтения. Чтобы проверить повтор, отправьте то же событие с прежним идентификатором.</value></data>
+  <data name="incoming.secret" xml:space="preserve"><value>Секрет подключения</value></data>
+  <data name="incoming.bookingId" xml:space="preserve"><value>Идентификатор брони</value></data>
+  <data name="incoming.operation" xml:space="preserve"><value>Операция</value></data>
+  <data name="incoming.read" xml:space="preserve"><value>Прочитать бронь</value></data>
+  <data name="incoming.statusChange" xml:space="preserve"><value>Изменить статус</value></data>
+  <data name="incoming.cancel" xml:space="preserve"><value>Отменить бронь</value></data>
+  <data name="incoming.expectedVersion" xml:space="preserve"><value>Ожидаемая версия брони</value></data>
+  <data name="incoming.eventId" xml:space="preserve"><value>Идентификатор события (для повтора)</value></data>
+  <data name="incoming.targetStatus" xml:space="preserve"><value>Новый статус</value></data>
+  <data name="incoming.pending" xml:space="preserve"><value>Ожидает</value></data>
+  <data name="incoming.confirmed" xml:space="preserve"><value>Подтверждена</value></data>
+  <data name="incoming.send" xml:space="preserve"><value>Отправить в API бронирований</value></data>
+  <data name="incoming.result" xml:space="preserve"><value>Ответ входящего API</value></data>
+  <data name="incoming.back" xml:space="preserve"><value>Вернуться к имитатору</value></data>
+  <data name="incoming.apiUnavailable" xml:space="preserve"><value>API бронирований недоступен.</value></data>
+  <data name="incoming.inputInvalid" xml:space="preserve"><value>Проверьте идентификатор брони, операцию, статус и ожидаемую версию.</value></data>
 </root>

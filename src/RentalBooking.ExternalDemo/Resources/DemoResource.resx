@@ -15,4 +15,22 @@
   <data name="booking" xml:space="preserve"><value>Booking</value></data>
   <data name="version" xml:space="preserve"><value>Version</value></data>
   <data name="receivedUtc" xml:space="preserve"><value>Received (UTC)</value></data>
+  <data name="incoming.title" xml:space="preserve"><value>Incoming booking integration</value></data>
+  <data name="incoming.hint" xml:space="preserve"><value>Use a booking ID and the version returned by the read operation. Reuse an event ID to replay exactly the same request.</value></data>
+  <data name="incoming.secret" xml:space="preserve"><value>Connection secret</value></data>
+  <data name="incoming.bookingId" xml:space="preserve"><value>Booking ID</value></data>
+  <data name="incoming.operation" xml:space="preserve"><value>Operation</value></data>
+  <data name="incoming.read" xml:space="preserve"><value>Read booking</value></data>
+  <data name="incoming.statusChange" xml:space="preserve"><value>Change status</value></data>
+  <data name="incoming.cancel" xml:space="preserve"><value>Cancel booking</value></data>
+  <data name="incoming.expectedVersion" xml:space="preserve"><value>Expected booking version</value></data>
+  <data name="incoming.eventId" xml:space="preserve"><value>Event ID (reuse to replay)</value></data>
+  <data name="incoming.targetStatus" xml:space="preserve"><value>New status</value></data>
+  <data name="incoming.pending" xml:space="preserve"><value>Pending</value></data>
+  <data name="incoming.confirmed" xml:space="preserve"><value>Confirmed</value></data>
+  <data name="incoming.send" xml:space="preserve"><value>Send to booking API</value></data>
+  <data name="incoming.result" xml:space="preserve"><value>Incoming API response</value></data>
+  <data name="incoming.back" xml:space="preserve"><value>Back to simulator</value></data>
+  <data name="incoming.apiUnavailable" xml:space="preserve"><value>Booking API is unavailable.</value></data>
+  <data name="incoming.inputInvalid" xml:space="preserve"><value>Check the booking ID, operation, status, and expected version.</value></data>
 </root>
