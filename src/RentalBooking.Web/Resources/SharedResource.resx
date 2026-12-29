@@ -121,6 +121,7 @@
   <data name="pricing.hourlyRate" xml:space="preserve"><value>Hourly rate (RUB)</value></data>
   <data name="pricing.addRule" xml:space="preserve"><value>Add rate interval</value></data>
   <data name="pricing.removeRule" xml:space="preserve"><value>Remove rate interval</value></data>
+  <data name="pricing.sortBy" xml:space="preserve"><value>Sort by {0}</value></data>
   <data name="pricing.save" xml:space="preserve"><value>Save tariff grid</value></data>
   <data name="pricing.reload" xml:space="preserve"><value>Reload current tariffs</value></data>
   <data name="pricing.quote" xml:space="preserve"><value>Price offer</value></data>

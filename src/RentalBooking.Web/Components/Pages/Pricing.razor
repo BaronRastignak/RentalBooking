@@ -69,45 +69,85 @@
             <section class="card mb-4">
                 <div class="card-body">
                     <h3 class="h5">@Text["pricing.rules"]</h3>
-                    @for (var index = 0; index < _editor.Rules.Count; index++)
-                    {
-                        var rule = _editor.Rules[index];
-                        <div class="row g-2 align-items-end mb-3" @key="rule">
-                            <div class="col-12 col-lg-3">
-                                <label class="form-label" for="@($"rule-category-{index}")">@Text["pricing.category"]</label>
-                                <InputSelect id="@($"rule-category-{index}")" class="form-select" @bind-Value="rule.CategoryId">
-                                    @foreach (var category in _editor.Categories)
-                                    {
-                                        <option value="@category.Id">@category.Name</option>
-                                    }
-                                </InputSelect>
-                            </div>
-                            <div class="col-6 col-lg-2">
-                                <label class="form-label" for="@($"rule-day-{index}")">@Text["pricing.day"]</label>
-                                <InputSelect id="@($"rule-day-{index}")" class="form-select" @bind-Value="rule.Day">
-                                    @foreach (var day in Enum.GetValues<DayOfWeek>())
-                                    {
-                                        <option value="@day">@Text[$"day.{(int)day}"]</option>
-                                    }
-                                </InputSelect>
-                            </div>
-                            <div class="col-6 col-lg-2">
-                                <label class="form-label" for="@($"rule-start-{index}")">@Text["pricing.start"]</label>
-                                <input id="@($"rule-start-{index}")" class="form-control" type="time" step="60" value="@rule.StartTime" @onchange="args => rule.StartTime = args.Value?.ToString() ?? string.Empty" />
-                            </div>
-                            <div class="col-6 col-lg-2">
-                                <label class="form-label" for="@($"rule-end-{index}")">@Text["pricing.end"]</label>
-                                <input id="@($"rule-end-{index}")" class="form-control" type="time" step="60" value="@rule.EndTime" @onchange="args => rule.EndTime = args.Value?.ToString() ?? string.Empty" />
-                            </div>
-                            <div class="col-6 col-lg-2">
-                                <label class="form-label" for="@($"rule-rate-{index}")">@Text["pricing.hourlyRate"]</label>
-                                <InputNumber id="@($"rule-rate-{index}")" class="form-control" min="0" step="0.01" @bind-Value="rule.HourlyRate" />
-                            </div>
-                            <div class="col-12 col-lg-1">
-                                <button class="btn btn-outline-danger" type="button" aria-label="@Text["pricing.removeRule"]" @onclick="() => RemoveRule(rule)">×</button>
-                            </div>
-                        </div>
-                    }
+                    <div class="table-responsive">
+                        <table class="table table-bordered align-middle" data-testid="tariff-rules-table">
+                            <thead>
+                                <tr>
+                                    <th scope="col" aria-sort="@GetAriaSort(RuleSortColumn.Category)">
+                                        <button class="btn btn-link p-0 text-start text-decoration-none" type="button"
+                                                aria-label="@GetSortLabel(RuleSortColumn.Category)" title="@GetSortLabel(RuleSortColumn.Category)"
+                                                @onclick="() => SortRules(RuleSortColumn.Category)">
+                                            @Text["pricing.category"] <span aria-hidden="true">@GetSortIndicator(RuleSortColumn.Category)</span>
+                                        </button>
+                                    </th>
+                                    <th scope="col" aria-sort="@GetAriaSort(RuleSortColumn.Day)">
+                                        <button class="btn btn-link p-0 text-start text-decoration-none" type="button"
+                                                aria-label="@GetSortLabel(RuleSortColumn.Day)" title="@GetSortLabel(RuleSortColumn.Day)"
+                                                @onclick="() => SortRules(RuleSortColumn.Day)">
+                                            @Text["pricing.day"] <span aria-hidden="true">@GetSortIndicator(RuleSortColumn.Day)</span>
+                                        </button>
+                                    </th>
+                                    <th scope="col" aria-sort="@GetAriaSort(RuleSortColumn.Start)">
+                                        <button class="btn btn-link p-0 text-start text-decoration-none" type="button"
+                                                aria-label="@GetSortLabel(RuleSortColumn.Start)" title="@GetSortLabel(RuleSortColumn.Start)"
+                                                @onclick="() => SortRules(RuleSortColumn.Start)">
+                                            @Text["pricing.start"] <span aria-hidden="true">@GetSortIndicator(RuleSortColumn.Start)</span>
+                                        </button>
+                                    </th>
+                                    <th scope="col" aria-sort="@GetAriaSort(RuleSortColumn.End)">
+                                        <button class="btn btn-link p-0 text-start text-decoration-none" type="button"
+                                                aria-label="@GetSortLabel(RuleSortColumn.End)" title="@GetSortLabel(RuleSortColumn.End)"
+                                                @onclick="() => SortRules(RuleSortColumn.End)">
+                                            @Text["pricing.end"] <span aria-hidden="true">@GetSortIndicator(RuleSortColumn.End)</span>
+                                        </button>
+                                    </th>
+                                    <th scope="col" aria-sort="@GetAriaSort(RuleSortColumn.HourlyRate)">
+                                        <button class="btn btn-link p-0 text-start text-decoration-none" type="button"
+                                                aria-label="@GetSortLabel(RuleSortColumn.HourlyRate)" title="@GetSortLabel(RuleSortColumn.HourlyRate)"
+                                                @onclick="() => SortRules(RuleSortColumn.HourlyRate)">
+                                            @Text["pricing.hourlyRate"] <span aria-hidden="true">@GetSortIndicator(RuleSortColumn.HourlyRate)</span>
+                                        </button>
+                                    </th>
+                                    <th scope="col"><span class="visually-hidden">@Text["pricing.removeRule"]</span></th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var (index, rule) in GetSortedRules())
+                                {
+                                    <tr @key="rule" data-rule-day="@rule.Day" data-testid="tariff-rule-row">
+                                        <td>
+                                            <InputSelect id="@($"rule-category-{index}")" class="form-select" aria-label="@Text["pricing.category"]" @bind-Value="rule.CategoryId">
+                                                @foreach (var category in _editor.Categories)
+                                                {
+                                                    <option value="@category.Id">@category.Name</option>
+                                                }
+                                            </InputSelect>
+                                        </td>
+                                        <td>
+                                            <InputSelect id="@($"rule-day-{index}")" class="form-select" aria-label="@Text["pricing.day"]" @bind-Value="rule.Day">
+                                                @foreach (var day in Weekdays)
+                                                {
+                                                    <option value="@day">@Text[$"day.{(int)day}"]</option>
+                                                }
+                                            </InputSelect>
+                                        </td>
+                                        <td>
+                                            <input id="@($"rule-start-{index}")" class="form-control" type="time" step="60" aria-label="@Text["pricing.start"]" value="@rule.StartTime" @onchange="args => rule.StartTime = args.Value?.ToString() ?? string.Empty" />
+                                        </td>
+                                        <td>
+                                            <input id="@($"rule-end-{index}")" class="form-control" type="time" step="60" aria-label="@Text["pricing.end"]" value="@rule.EndTime" @onchange="args => rule.EndTime = args.Value?.ToString() ?? string.Empty" />
+                                        </td>
+                                        <td>
+                                            <InputNumber id="@($"rule-rate-{index}")" class="form-control" min="0" step="0.01" aria-label="@Text["pricing.hourlyRate"]" @bind-Value="rule.HourlyRate" />
+                                        </td>
+                                        <td>
+                                            <button class="btn btn-outline-danger" type="button" aria-label="@Text["pricing.removeRule"]" @onclick="() => RemoveRule(rule)">×</button>
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
                     <button class="btn btn-outline-primary" type="button" @onclick="AddRule">@Text["pricing.addRule"]</button>
                 </div>
             </section>
@@ -143,6 +183,23 @@
 
     /// <summary>Показывает, что пользователь редактирует устаревшую версию тарифов.</summary>
     private bool _versionConflict;
+
+    /// <summary>Хранит столбец, по которому отсортированы интервальные ставки.</summary>
+    private RuleSortColumn? _sortColumn;
+
+    /// <summary>Показывает обратный порядок текущей сортировки, кроме календарного порядка дней недели.</summary>
+    private bool _sortDescending;
+
+    /// <summary>Возвращает дни недели в календарном порядке от понедельника до воскресенья.</summary>
+    private static readonly DayOfWeek[] Weekdays = [
+        DayOfWeek.Monday,
+        DayOfWeek.Tuesday,
+        DayOfWeek.Wednesday,
+        DayOfWeek.Thursday,
+        DayOfWeek.Friday,
+        DayOfWeek.Saturday,
+        DayOfWeek.Sunday
+    ];
 
 
     /// <summary>Хранит идентификатор пользователя из доверенного principal.</summary>
@@ -198,6 +255,116 @@
     private Task ReloadPricingAsync()
     {
         return LoadPricingAsync();
+    }
+
+    /// <summary>Возвращает строки тарифной таблицы в выбранном порядке, сохраняя исходные индексы полей.</summary>
+    /// <returns>Отсортированные пары исходного индекса и объекта интервала.</returns>
+    private IEnumerable<(int Index, RuleEditor Rule)> GetSortedRules()
+    {
+        IEnumerable<(int Index, RuleEditor Rule)> rows = _editor!.Rules
+            .Select((rule, index) => (Index: index, Rule: rule));
+
+        return _sortColumn switch
+        {
+            RuleSortColumn.Category => SortRuleRows(rows, row => GetCategoryName(row.Rule.CategoryId), StringComparer.CurrentCultureIgnoreCase),
+            RuleSortColumn.Day => rows.OrderBy(row => GetWeekdaySortOrder(row.Rule.Day)).ThenBy(row => row.Index),
+            RuleSortColumn.Start => SortRuleRows(rows, row => row.Rule.StartTime, StringComparer.Ordinal),
+            RuleSortColumn.End => SortRuleRows(rows, row => row.Rule.EndTime, StringComparer.Ordinal),
+            RuleSortColumn.HourlyRate => SortRuleRows(rows, row => row.Rule.HourlyRate),
+            _ => rows
+        };
+    }
+
+    /// <summary>Сортирует интервалы по выбранному столбцу; дни недели всегда идут от понедельника к воскресенью.</summary>
+    /// <param name="column">Столбец тарифной таблицы.</param>
+    private void SortRules(RuleSortColumn column)
+    {
+        if (_sortColumn == column && column != RuleSortColumn.Day)
+        {
+            _sortDescending = !_sortDescending;
+        }
+        else
+        {
+            _sortDescending = false;
+        }
+
+        _sortColumn = column;
+    }
+
+    /// <summary>Сортирует строки по ключу с исходным индексом как стабильным разрешением равенств.</summary>
+    /// <typeparam name="TKey">Тип ключа сортировки.</typeparam>
+    /// <param name="rows">Строки тарифной таблицы.</param>
+    /// <param name="keySelector">Функция получения ключа сортировки.</param>
+    /// <param name="comparer">Необязательное правило сравнения ключей.</param>
+    /// <returns>Строки с устойчивым порядком для одинаковых ключей.</returns>
+    private IEnumerable<(int Index, RuleEditor Rule)> SortRuleRows<TKey>(
+        IEnumerable<(int Index, RuleEditor Rule)> rows,
+        Func<(int Index, RuleEditor Rule), TKey> keySelector,
+        IComparer<TKey>? comparer = null)
+    {
+        return _sortDescending
+            ? rows.OrderByDescending(keySelector, comparer).ThenBy(row => row.Index)
+            : rows.OrderBy(keySelector, comparer).ThenBy(row => row.Index);
+    }
+
+    /// <summary>Возвращает название категории, связанной с интервалом тарифа.</summary>
+    /// <param name="categoryId">Идентификатор категории.</param>
+    /// <returns>Название категории или пустая строка для несвязанного идентификатора.</returns>
+    private string GetCategoryName(Guid categoryId)
+    {
+        return _editor!.Categories.FirstOrDefault(category => category.Id == categoryId)?.Name ?? string.Empty;
+    }
+
+    /// <summary>Преобразует день недели в порядок с понедельником на первом месте.</summary>
+    /// <param name="day">День недели .NET.</param>
+    /// <returns>Позиция дня от 0 для понедельника до 6 для воскресенья.</returns>
+    private static int GetWeekdaySortOrder(DayOfWeek day)
+    {
+        return day == DayOfWeek.Sunday ? 6 : (int)day - 1;
+    }
+
+    /// <summary>Возвращает ARIA-состояние заголовка столбца.</summary>
+    /// <param name="column">Столбец тарифной таблицы.</param>
+    /// <returns>Направление сортировки или значение отсутствия сортировки.</returns>
+    private string GetAriaSort(RuleSortColumn column)
+    {
+        if (_sortColumn != column)
+        {
+            return "none";
+        }
+
+        return _sortDescending && column != RuleSortColumn.Day ? "descending" : "ascending";
+    }
+
+    /// <summary>Возвращает стрелку активного направления сортировки.</summary>
+    /// <param name="column">Столбец тарифной таблицы.</param>
+    /// <returns>Стрелка направления или пустая строка для неактивного столбца.</returns>
+    private string GetSortIndicator(RuleSortColumn column)
+    {
+        if (_sortColumn != column)
+        {
+            return string.Empty;
+        }
+
+        return _sortDescending && column != RuleSortColumn.Day ? "▼" : "▲";
+    }
+
+    /// <summary>Возвращает локализованную доступную подпись для сортировки столбца.</summary>
+    /// <param name="column">Столбец тарифной таблицы.</param>
+    /// <returns>Подпись действия сортировки.</returns>
+    private string GetSortLabel(RuleSortColumn column)
+    {
+        var resourceKey = column switch
+        {
+            RuleSortColumn.Category => "pricing.category",
+            RuleSortColumn.Day => "pricing.day",
+            RuleSortColumn.Start => "pricing.start",
+            RuleSortColumn.End => "pricing.end",
+            RuleSortColumn.HourlyRate => "pricing.hourlyRate",
+            _ => "pricing.rules"
+        };
+
+        return Text["pricing.sortBy", Text[resourceKey].Value].Value;
     }
 
     /// <summary>Добавляет черновую категорию, которую администратор заполнит до сохранения.</summary>
@@ -334,6 +501,25 @@
 
         /// <summary>Возвращает или задаёт ставку в рублях за час.</summary>
         public decimal HourlyRate { get; set; } = hourlyRate;
+    }
+
+    /// <summary>Определяет столбец сортировки интервалов тарифной таблицы.</summary>
+    private enum RuleSortColumn
+    {
+        /// <summary>Название категории длительности.</summary>
+        Category,
+
+        /// <summary>День недели в календарном порядке.</summary>
+        Day,
+
+        /// <summary>Локальное начало тарифного интервала.</summary>
+        Start,
+
+        /// <summary>Локальный конец тарифного интервала.</summary>
+        End,
+
+        /// <summary>Почасовая ставка в рублях.</summary>
+        HourlyRate
     }
 
     /// <summary>Содержит изменяемые коллекции категорий и правил для формы тарифов.</summary>

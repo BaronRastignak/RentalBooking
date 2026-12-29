@@ -121,6 +121,7 @@
   <data name="pricing.hourlyRate" xml:space="preserve"><value>Ставка в час (RUB)</value></data>
   <data name="pricing.addRule" xml:space="preserve"><value>Добавить интервал ставки</value></data>
   <data name="pricing.removeRule" xml:space="preserve"><value>Удалить интервал ставки</value></data>
+  <data name="pricing.sortBy" xml:space="preserve"><value>Сортировать по: {0}</value></data>
   <data name="pricing.save" xml:space="preserve"><value>Сохранить тарифную сетку</value></data>
   <data name="pricing.reload" xml:space="preserve"><value>Загрузить актуальные тарифы</value></data>
   <data name="pricing.quote" xml:space="preserve"><value>Предложение по цене</value></data>
