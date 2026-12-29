@@ -50,7 +50,8 @@
   <data name="schedule.closesAt" xml:space="preserve"><value>Закрытие</value></data>
   <data name="schedule.closed" xml:space="preserve"><value>Выходной</value></data>
   <data name="schedule.incomplete" xml:space="preserve"><value>Укажите и время открытия, и время закрытия.</value></data>
-  <data name="schedule.invalidInterval" xml:space="preserve"><value>Время закрытия должно быть позже времени открытия.</value></data>
+  <data name="schedule.invalidInterval" xml:space="preserve"><value>Время закрытия должно быть позже открытия или равняться полуночи.</value></data>
+  <data name="schedule.activeBookings" xml:space="preserve"><value>Новое расписание исключает существующую активную бронь.</value></data>
   <data name="schedule.requiresSevenDays" xml:space="preserve"><value>Укажите каждый день недели ровно один раз.</value></data>
   <data name="schedule.invalidTime" xml:space="preserve"><value>Укажите корректное время открытия и закрытия.</value></data>
   <data name="day.0" xml:space="preserve"><value>Воскресенье</value></data>
@@ -63,6 +64,45 @@
   <data name="common.save" xml:space="preserve"><value>Сохранить</value></data>
   <data name="common.cancel" xml:space="preserve"><value>Отмена</value></data>
   <data name="common.edit" xml:space="preserve"><value>Изменить</value></data>
+  <data name="calendar.title" xml:space="preserve"><value>Календарь бронирований</value></data>
+  <data name="calendar.description" xml:space="preserve"><value>Просматривайте и изменяйте брони по часовому поясу компании.</value></data>
+  <data name="calendar.day" xml:space="preserve"><value>День</value></data>
+  <data name="calendar.week" xml:space="preserve"><value>Неделя</value></data>
+  <data name="calendar.previous" xml:space="preserve"><value>Назад</value></data>
+  <data name="calendar.next" xml:space="preserve"><value>Вперёд</value></data>
+  <data name="calendar.refresh" xml:space="preserve"><value>Обновить</value></data>
+  <data name="calendar.filters" xml:space="preserve"><value>Залы</value></data>
+  <data name="calendar.emptyRooms" xml:space="preserve"><value>Сначала добавьте активный зал.</value></data>
+  <data name="calendar.emptyBookings" xml:space="preserve"><value>В этот период броней нет.</value></data>
+  <data name="booking.create" xml:space="preserve"><value>Новая бронь</value></data>
+  <data name="booking.edit" xml:space="preserve"><value>Перенести бронь</value></data>
+  <data name="booking.clientName" xml:space="preserve"><value>Имя клиента</value></data>
+  <data name="booking.room" xml:space="preserve"><value>Зал</value></data>
+  <data name="booking.start" xml:space="preserve"><value>Начало</value></data>
+  <data name="booking.end" xml:space="preserve"><value>Окончание</value></data>
+  <data name="booking.utcOffset" xml:space="preserve"><value>Смещение относительно UTC</value></data>
+  <data name="booking.chooseOffset" xml:space="preserve"><value>Выберите повторение времени</value></data>
+  <data name="booking.save" xml:space="preserve"><value>Сохранить бронь</value></data>
+  <data name="booking.move" xml:space="preserve"><value>Перенести</value></data>
+  <data name="booking.cancel" xml:space="preserve"><value>Отменить бронь</value></data>
+  <data name="booking.status.pending" xml:space="preserve"><value>Ожидает подтверждения</value></data>
+  <data name="booking.status.confirmed" xml:space="preserve"><value>Подтверждена</value></data>
+  <data name="booking.status.cancelled" xml:space="preserve"><value>Отменена</value></data>
+  <data name="booking.invalidInterval" xml:space="preserve"><value>Окончание должно быть позже начала.</value></data>
+  <data name="booking.localDateTimeInvalid" xml:space="preserve"><value>Введите корректные местные дату и время.</value></data>
+  <data name="booking.localTimeInvalid" xml:space="preserve"><value>Такого местного времени нет из-за перехода часов.</value></data>
+  <data name="booking.timeOffsetRequired" xml:space="preserve"><value>Выберите, какое из повторяющихся значений местного времени имеется в виду.</value></data>
+  <data name="booking.timeOffsetInvalid" xml:space="preserve"><value>Выбранное UTC-смещение недопустимо для этого времени.</value></data>
+  <data name="booking.minutePrecisionRequired" xml:space="preserve"><value>Укажите время с точностью до минуты.</value></data>
+  <data name="booking.calendarRangeInvalid" xml:space="preserve"><value>Выберите день или неделю.</value></data>
+  <data name="booking.clientNameInvalid" xml:space="preserve"><value>Укажите имя клиента длиной не более 160 символов.</value></data>
+  <data name="booking.idempotencyKeyInvalid" xml:space="preserve"><value>Не удалось безопасно определить запрос бронирования. Повторите попытку.</value></data>
+  <data name="booking.roomInactive" xml:space="preserve"><value>Этот зал больше не активен.</value></data>
+  <data name="booking.overlap" xml:space="preserve"><value>В это время зал уже занят.</value></data>
+  <data name="booking.idempotencyConflict" xml:space="preserve"><value>Этот ключ запроса уже использован для другой брони.</value></data>
+  <data name="booking.outsideWorkingHours" xml:space="preserve"><value>Бронь должна полностью укладываться в расписание зала каждого затронутого дня.</value></data>
+  <data name="booking.versionConflict" xml:space="preserve"><value>Бронь уже изменилась. Обновите календарь и повторите попытку.</value></data>
+  <data name="booking.cancelled" xml:space="preserve"><value>Отменённую бронь нельзя перенести.</value></data>
   <data name="notFound.title" xml:space="preserve"><value>Страница не найдена</value></data>
   <data name="notFound.message" xml:space="preserve"><value>Запрошенная страница не существует.</value></data>
 </root>

@@ -18,7 +18,8 @@ public sealed record DailyWorkingHours(DayOfWeek Day, TimeOnly? OpensAt, TimeOnl
             throw new DomainValidationException("schedule.incomplete");
         }
 
-        if (OpensAt is not null && OpensAt.Value >= ClosesAt!.Value)
+        var closesAtMidnight = OpensAt is not null && ClosesAt == TimeOnly.MinValue && OpensAt.Value > TimeOnly.MinValue;
+        if (OpensAt is not null && OpensAt.Value >= ClosesAt!.Value && !closesAtMidnight)
         {
             throw new DomainValidationException("schedule.invalidInterval");
         }

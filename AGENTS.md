@@ -9,8 +9,10 @@ Follow `.junie/plans/rental-booking-saas-prototype.md` for architecture, product
 - Follow established C# conventions, use nullable reference types and async I/O, and pass cancellation tokens where appropriate. Create Blazor `DbContext` instances per operation using a factory, not per circuit.
 - Use collection expressions and `GeneratedRegex` attributes.
 - Use `System.Threading.Lock` for synchronization.
-- Add documentation comments to all types, methods, and properties.
+- Use statement bodies for single-expression methods.
+- Add documentation comments in Russian to all types, methods, and properties.
 - Add Russian and English resources with each screen; Russian is the default. Keep currency in RUB regardless of UI language.
+- Use latest stable versions of added NuGet packages.
 
 ## Safety and correctness
 

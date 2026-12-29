@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using RentalBooking.Core.Bookings;
 using RentalBooking.Core.Businesses;
 using RentalBooking.Core.Identity;
 using RentalBooking.Infrastructure.Persistence;
@@ -160,6 +161,7 @@ public sealed class EfBusinessManagementStore(IDbContextFactory<AppDbContext> co
         CancellationToken cancellationToken)
     {
         await using var context = await contextFactory.CreateDbContextAsync(cancellationToken);
+        await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
         await EnsureAdministratorAsync(context, userId, businessId, cancellationToken);
 
         RoomEntity room;
@@ -170,10 +172,35 @@ public sealed class EfBusinessManagementStore(IDbContextFactory<AppDbContext> co
         }
         else
         {
+            var lockedRoomId = await LockRoomAsync(context, businessId, roomId.Value, cancellationToken);
+            if (lockedRoomId != roomId.Value)
+            {
+                throw new BusinessAccessDeniedException();
+            }
+
             room = await context.Rooms.SingleOrDefaultAsync(
                 candidate => candidate.Id == roomId && candidate.BusinessId == businessId && candidate.IsActive,
                 cancellationToken) ?? throw new BusinessAccessDeniedException();
             room.Name = name;
+
+            var timeZoneId = await context.Businesses
+                .Where(business => business.Id == businessId)
+                .Select(business => business.TimeZoneId)
+                .SingleAsync(cancellationToken);
+            var timeZone = TimeZoneInfo.FindSystemTimeZoneById(timeZoneId);
+            var activeBookings = await context.Bookings.AsNoTracking()
+                .Where(booking => booking.BusinessId == businessId &&
+                                  booking.RoomId == room.Id &&
+                                  booking.Status != BookingStatus.Cancelled)
+                .Select(booking => new { booking.StartUtc, booking.EndUtc })
+                .ToListAsync(cancellationToken);
+            if (activeBookings.Any(booking => !BookingTimeRules.IsWithinSchedule(
+                    TimeZoneInfo.ConvertTime(booking.StartUtc, timeZone).DateTime,
+                    TimeZoneInfo.ConvertTime(booking.EndUtc, timeZone).DateTime,
+                    schedule)))
+            {
+                throw new BookingConflictException("schedule.activeBookings");
+            }
         }
 
         List<WorkingHoursEntity> savedHours = await context.WorkingHours
@@ -198,6 +225,7 @@ public sealed class EfBusinessManagementStore(IDbContextFactory<AppDbContext> co
         }
 
         await context.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
         return new RoomSummary(room.Id, room.Name, room.IsActive, schedule.Days);
     }
 
@@ -209,12 +237,37 @@ public sealed class EfBusinessManagementStore(IDbContextFactory<AppDbContext> co
         CancellationToken cancellationToken)
     {
         await using var context = await contextFactory.CreateDbContextAsync(cancellationToken);
+        await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
         await EnsureAdministratorAsync(context, userId, businessId, cancellationToken);
+        var lockedRoomId = await LockRoomAsync(context, businessId, roomId, cancellationToken);
+        if (lockedRoomId != roomId)
+        {
+            throw new BusinessAccessDeniedException();
+        }
+
         var room = await context.Rooms.SingleOrDefaultAsync(
             candidate => candidate.Id == roomId && candidate.BusinessId == businessId && candidate.IsActive,
             cancellationToken) ?? throw new BusinessAccessDeniedException();
         room.IsActive = false;
         await context.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+    }
+
+    /// <summary>Блокирует строку зала в текущей транзакции, согласуя изменение расписания с бронированием.</summary>
+    /// <param name="context">Контекст с открытой транзакцией.</param>
+    /// <param name="businessId">Идентификатор компании-владельца.</param>
+    /// <param name="roomId">Идентификатор блокируемого зала.</param>
+    /// <param name="cancellationToken">Токен отмены операции.</param>
+    /// <returns>Идентификатор заблокированного зала или <see cref="Guid.Empty"/>, если зал отсутствует.</returns>
+    private static Task<Guid> LockRoomAsync(
+        AppDbContext context,
+        Guid businessId,
+        Guid roomId,
+        CancellationToken cancellationToken)
+    {
+        return context.Database.SqlQuery<Guid>(
+                $"SELECT \"Id\" AS \"Value\" FROM \"rooms\" WHERE \"BusinessId\" = {businessId} AND \"Id\" = {roomId} FOR UPDATE")
+            .SingleOrDefaultAsync(cancellationToken);
     }
 
     /// <summary>Проверяет, что пользователь является администратором в запрошенной компании.</summary>

@@ -1,0 +1,182 @@
+@page "/businesses/{BusinessId:guid}/calendar"
+@attribute [Authorize]
+@inject AuthenticationStateProvider AuthenticationStateProvider
+@inject BusinessManagementService BusinessManagement
+@inject BookingService Bookings
+@inject NavigationManager NavigationManager
+@inject IStringLocalizer<SharedResource> Text
+
+<PageTitle>@Text["calendar.title"] - @Text["app.title"]</PageTitle>
+
+<div class="container py-4">
+    <a href="/businesses/@BusinessId/rooms">← @Text["rooms.title"]</a>
+    @if (_business is not null)
+    {
+        <h1 class="mt-3">@_business.Name</h1>
+        <p>@Text["businesses.timeZone"]: @_business.TimeZoneId</p>
+    }
+    <h2 class="h3">@Text["calendar.title"]</h2>
+    <p>@Text["calendar.description"]</p>
+
+    @if (!string.IsNullOrWhiteSpace(_error))
+    {
+        <div class="alert alert-danger" role="alert">@Text[_error]</div>
+    }
+
+    @if (!_isAdministrator)
+    {
+        <div class="alert alert-warning" role="alert">@Text["businesses.accessDenied"]</div>
+    }
+    else if (_business is not null)
+    {
+        <section class="d-flex flex-wrap align-items-center gap-2 mb-3" aria-label="@Text["calendar.title"]">
+            <button class="btn btn-outline-secondary" type="button" @onclick="() => ChangePeriodAsync(-_days)">@Text["calendar.previous"]</button>
+            <button class="btn btn-outline-secondary" type="button" @onclick="() => ChangePeriodAsync(_days)">@Text["calendar.next"]</button>
+            <button class="btn btn-outline-secondary" type="button" @onclick="RefreshCalendarAsync">@Text["calendar.refresh"]</button>
+            <div class="btn-group ms-auto" role="group" aria-label="@Text["calendar.title"]">
+                <button class="btn @(_days == 1 ? "btn-primary" : "btn-outline-primary")" type="button" @onclick="() => SetPeriodAsync(1)">@Text["calendar.day"]</button>
+                <button class="btn @(_days == 7 ? "btn-primary" : "btn-outline-primary")" type="button" @onclick="() => SetPeriodAsync(7)">@Text["calendar.week"]</button>
+            </div>
+        </section>
+
+        <h3 class="h5" data-testid="calendar-period">@FormatPeriod()</h3>
+
+        @if (_roomFilters.Count > 1)
+        {
+            <fieldset class="mb-3">
+                <legend class="h6">@Text["calendar.filters"]</legend>
+                <div class="d-flex flex-wrap gap-3">
+                    @foreach (var filter in _roomFilters)
+                    {
+                        <label class="form-check-label">
+                            <input class="form-check-input me-1" type="checkbox" @bind="filter.IsEnabled" @bind:after="RefreshCalendarAsync" />
+                            @filter.Name
+                        </label>
+                    }
+                </div>
+            </fieldset>
+        }
+
+        @if (_showEditor)
+        {
+            <section class="card mb-4">
+                <div class="card-body">
+                    <h3 class="h5">@Text[_editingBookingId is null ? "booking.create" : "booking.edit"]</h3>
+                    <EditForm Model="_editor" OnValidSubmit="SaveBookingAsync" FormName="booking-editor">
+                        <DataAnnotationsValidator />
+                        <ValidationSummary />
+                        <div class="row g-3">
+                            @if (_editingBookingId is null)
+                            {
+                                <div class="col-12 col-md-6">
+                                    <label class="form-label" for="booking-client-name">@Text["booking.clientName"]</label>
+                                    <InputText id="booking-client-name" class="form-control" @bind-Value="_editor.ClientName" />
+                                    <ValidationMessage For="() => _editor.ClientName" />
+                                </div>
+                            }
+                            <div class="col-12 col-md-6">
+                                <label class="form-label" for="booking-room">@Text["booking.room"]</label>
+                                <InputSelect id="booking-room" class="form-select" @bind-Value="_editor.RoomId">
+                                    @foreach (var room in _rooms)
+                                    {
+                                        <option value="@room.Id">@room.Name</option>
+                                    }
+                                </InputSelect>
+                            </div>
+                            <div class="col-12 col-md-6">
+                                <label class="form-label" for="booking-start">@Text["booking.start"]</label>
+                                <InputDate id="booking-start" class="form-control" Type="InputDateType.DateTimeLocal" @bind-Value="_editor.LocalStart" />
+                                <ValidationMessage For="() => _editor.LocalStart" />
+                                @if (GetOffsetChoices(_editor.LocalStart).Count > 1)
+                                {
+                                    <label class="form-label mt-2" for="booking-start-offset">@Text["booking.utcOffset"]</label>
+                                    <InputSelect id="booking-start-offset" class="form-select" @bind-Value="_editor.StartOffsetText">
+                                        <option value="">@Text["booking.chooseOffset"]</option>
+                                        @foreach (var offset in GetOffsetChoices(_editor.LocalStart))
+                                        {
+                                            <option value="@offset.Value">@offset.Label</option>
+                                        }
+                                    </InputSelect>
+                                }
+                            </div>
+                            <div class="col-12 col-md-6">
+                                <label class="form-label" for="booking-end">@Text["booking.end"]</label>
+                                <InputDate id="booking-end" class="form-control" Type="InputDateType.DateTimeLocal" @bind-Value="_editor.LocalEnd" />
+                                <ValidationMessage For="() => _editor.LocalEnd" />
+                                @if (GetOffsetChoices(_editor.LocalEnd).Count > 1)
+                                {
+                                    <label class="form-label mt-2" for="booking-end-offset">@Text["booking.utcOffset"]</label>
+                                    <InputSelect id="booking-end-offset" class="form-select" @bind-Value="_editor.EndOffsetText">
+                                        <option value="">@Text["booking.chooseOffset"]</option>
+                                        @foreach (var offset in GetOffsetChoices(_editor.LocalEnd))
+                                        {
+                                            <option value="@offset.Value">@offset.Label</option>
+                                        }
+                                    </InputSelect>
+                                }
+                            </div>
+                        </div>
+                        <button class="btn btn-primary mt-3" type="submit">@Text["booking.save"]</button>
+                        <button class="btn btn-outline-secondary mt-3 ms-2" type="button" @onclick="CloseEditor">@Text["common.cancel"]</button>
+                    </EditForm>
+                </div>
+            </section>
+        }
+
+        @if (_rooms.Count == 0)
+        {
+            <p class="alert alert-info">@Text["calendar.emptyRooms"]</p>
+        }
+        else
+        {
+            <div class="table-responsive">
+                <table class="table table-bordered align-middle" data-testid="booking-calendar">
+                    <thead>
+                        <tr>
+                            <th scope="col">@Text["booking.room"]</th>
+                            @foreach (var date in VisibleDates())
+                            {
+                                <th scope="col">@FormatDate(date)</th>
+                            }
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var room in VisibleRooms())
+                        {
+                            <tr>
+                                <th scope="row">@room.Name</th>
+                                @foreach (var date in VisibleDates())
+                                {
+                                    <td class="align-top">
+                                        @foreach (var booking in BookingsForDay(room.Id, date))
+                                        {
+                                            <article class="card mb-2" data-testid="booking-item">
+                                                <div class="card-body p-2">
+                                                    <strong>@booking.ClientName</strong>
+                                                    <div>@FormatBookingTime(booking)</div>
+                                                    <small>@Text[$"booking.status.{booking.Status.ToString().ToLowerInvariant()}"]</small>
+                                                    @if (booking.Status != BookingStatus.Cancelled)
+                                                    {
+                                                        <div class="mt-2 d-flex gap-1">
+                                                            <button class="btn btn-sm btn-outline-primary" type="button" @onclick="() => BeginMove(booking)">@Text["booking.move"]</button>
+                                                            <button class="btn btn-sm btn-outline-danger" type="button" @onclick="() => CancelBookingAsync(booking)">@Text["booking.cancel"]</button>
+                                                        </div>
+                                                    }
+                                                </div>
+                                            </article>
+                                        }
+                                        <button class="btn btn-sm btn-outline-success" type="button" @onclick="() => BeginCreate(room.Id, date)">@Text["booking.create"]</button>
+                                    </td>
+                                }
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            @if (_bookings.Count == 0)
+            {
+                <p>@Text["calendar.emptyBookings"]</p>
+            }
+        }
+    }
+</div>

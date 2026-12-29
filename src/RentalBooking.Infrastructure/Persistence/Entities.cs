@@ -1,3 +1,5 @@
+using RentalBooking.Core.Bookings;
+
 namespace RentalBooking.Infrastructure.Persistence;
 
 /// <summary>Представляет сохраняемую учётную запись, определяемую нормализованным номером телефона.</summary>
@@ -81,4 +83,41 @@ public sealed class WorkingHoursEntity
     public TimeOnly? ClosesAt { get; set; }
     /// <summary>Возвращает или задаёт связанную ссылку на зал.</summary>
     public RoomEntity Room { get; set; } = null!;
+}
+
+/// <summary>Представляет сохраняемую бронь, принадлежащую компании и одному из её залов.</summary>
+public sealed class BookingEntity
+{
+    /// <summary>Возвращает или задаёт идентификатор бронирования.</summary>
+    public Guid Id { get; set; }
+
+    /// <summary>Возвращает или задаёт идентификатор компании-владельца.</summary>
+    public Guid BusinessId { get; set; }
+
+    /// <summary>Возвращает или задаёт идентификатор занятого зала.</summary>
+    public Guid RoomId { get; set; }
+
+    /// <summary>Возвращает или задаёт идентификатор пользователя, создавшего бронь.</summary>
+    public Guid CreatedByUserId { get; set; }
+
+    /// <summary>Возвращает или задаёт имя клиента, указанное администратором.</summary>
+    public required string ClientName { get; set; }
+
+    /// <summary>Возвращает или задаёт начало аренды в UTC.</summary>
+    public DateTimeOffset StartUtc { get; set; }
+
+    /// <summary>Возвращает или задаёт конец аренды в UTC (не включая указанный момент).</summary>
+    public DateTimeOffset EndUtc { get; set; }
+
+    /// <summary>Возвращает или задаёт статус, определяющий занятость интервала.</summary>
+    public BookingStatus Status { get; set; }
+
+    /// <summary>Возвращает или задаёт монотонно увеличиваемую версию записи.</summary>
+    public long Version { get; set; }
+
+    /// <summary>Возвращает или задаёт ключ идемпотентности исходного запроса создания.</summary>
+    public required string IdempotencyKey { get; set; }
+
+    /// <summary>Возвращает или задаёт момент создания записи в UTC.</summary>
+    public DateTimeOffset CreatedAtUtc { get; set; }
 }
