@@ -36,6 +36,9 @@ namespace RentalBooking.Infrastructure.Persistence.Migrations
                         .HasMaxLength(160)
                         .HasColumnType("character varying(160)");
 
+                    b.Property<Guid?>("ClientUserId")
+                        .HasColumnType("uuid");
+
                     b.Property<DateTimeOffset>("CreatedAtUtc")
                         .HasColumnType("timestamp with time zone");
 
@@ -77,6 +80,8 @@ namespace RentalBooking.Infrastructure.Persistence.Migrations
                         .HasColumnType("bigint");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("ClientUserId");
 
                     b.HasIndex("CreatedByUserId");
 
@@ -338,6 +343,11 @@ namespace RentalBooking.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("RentalBooking.Infrastructure.Persistence.BookingEntity", b =>
                 {
+                    b.HasOne("RentalBooking.Infrastructure.Persistence.UserEntity", null)
+                        .WithMany()
+                        .HasForeignKey("ClientUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("RentalBooking.Infrastructure.Persistence.UserEntity", null)
                         .WithMany()
                         .HasForeignKey("CreatedByUserId")

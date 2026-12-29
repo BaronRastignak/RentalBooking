@@ -89,6 +89,103 @@ public sealed record MoveBookingCommand(
 /// <param name="ExpectedVersion">Версия, которую администратор видел перед отменой.</param>
 public sealed record CancelBookingCommand(Guid BusinessId, Guid BookingId, long ExpectedVersion);
 
+/// <summary>Содержит только временные границы публично занятого интервала.</summary>
+/// <param name="StartUtc">Начало интервала в UTC.</param>
+/// <param name="EndUtc">Исключительный конец интервала в UTC.</param>
+public sealed record PublicBusyInterval(DateTimeOffset StartUtc, DateTimeOffset EndUtc);
+
+/// <summary>Содержит публичные сведения о доступности одного активного зала.</summary>
+/// <param name="RoomId">Идентификатор зала.</param>
+/// <param name="RoomName">Публичное название зала.</param>
+/// <param name="OpensAt">Местное время открытия в выбранный день или <see langword="null"/> для закрытого зала.</param>
+/// <param name="ClosesAt">Местное время закрытия в выбранный день или <see langword="null"/> для закрытого зала.</param>
+/// <param name="BusyIntervals">Интервалы занятости без идентификаторов и данных клиентов.</param>
+public sealed record PublicRoomAvailability(
+    Guid RoomId,
+    string RoomName,
+    TimeOnly? OpensAt,
+    TimeOnly? ClosesAt,
+    IReadOnlyList<PublicBusyInterval> BusyIntervals);
+
+/// <summary>Содержит публичные сведения компании и активных залов на выбранную дату.</summary>
+/// <param name="BusinessName">Публичное название компании.</param>
+/// <param name="BusinessSlug">Публичный идентификатор компании для ссылки.</param>
+/// <param name="TimeZoneId">Часовой пояс расписания компании.</param>
+/// <param name="LocalDate">Дата расписания в часовом поясе компании.</param>
+/// <param name="Rooms">Активные залы с расписанием и обезличенными занятыми интервалами.</param>
+public sealed record PublicBusinessAvailability(
+    string BusinessName,
+    string BusinessSlug,
+    string TimeZoneId,
+    DateOnly LocalDate,
+    IReadOnlyList<PublicRoomAvailability> Rooms);
+
+/// <summary>Содержит сведения о бронировании текущего клиента в любой компании.</summary>
+/// <param name="Id">Идентификатор бронирования.</param>
+/// <param name="BusinessName">Название компании, которой принадлежит зал.</param>
+/// <param name="BusinessSlug">Публичный идентификатор компании для ссылки.</param>
+/// <param name="BusinessTimeZoneId">Часовой пояс компании для отображения локального времени.</param>
+/// <param name="RoomName">Название забронированного зала.</param>
+/// <param name="StartUtc">Начало интервала в UTC.</param>
+/// <param name="EndUtc">Исключительный конец интервала в UTC.</param>
+/// <param name="Status">Текущий статус бронирования.</param>
+/// <param name="Version">Версия для оптимистичной защиты отмены.</param>
+/// <param name="TotalPrice">Снимок подтверждённой стоимости.</param>
+/// <param name="PriceCurrency">Валюта снимка подтверждённой стоимости.</param>
+public sealed record CustomerBookingSummary(
+    Guid Id,
+    string BusinessName,
+    string BusinessSlug,
+    string BusinessTimeZoneId,
+    string RoomName,
+    DateTimeOffset StartUtc,
+    DateTimeOffset EndUtc,
+    BookingStatus Status,
+    long Version,
+    decimal? TotalPrice,
+    string? PriceCurrency);
+
+/// <summary>Описывает данные для расчёта публичного предложения цены.</summary>
+/// <param name="BusinessSlug">Публичный идентификатор компании.</param>
+/// <param name="RoomId">Идентификатор активного зала.</param>
+/// <param name="LocalStart">Локальное начало аренды в часовом поясе компании.</param>
+/// <param name="LocalEnd">Локальный конец аренды в часовом поясе компании.</param>
+/// <param name="StartUtcOffset">Выбранное UTC-смещение начала при неоднозначном местном времени.</param>
+/// <param name="EndUtcOffset">Выбранное UTC-смещение конца при неоднозначном местном времени.</param>
+public sealed record PublicPriceQuoteRequest(
+    string BusinessSlug,
+    Guid RoomId,
+    DateTime LocalStart,
+    DateTime LocalEnd,
+    TimeSpan? StartUtcOffset,
+    TimeSpan? EndUtcOffset);
+
+/// <summary>Описывает бронирование, создаваемое аутентифицированным клиентом через публичную ссылку.</summary>
+/// <param name="BusinessSlug">Публичный идентификатор компании.</param>
+/// <param name="RoomId">Идентификатор активного зала.</param>
+/// <param name="ClientName">Имя для отображения в календаре компании.</param>
+/// <param name="LocalStart">Локальное начало аренды в часовом поясе компании.</param>
+/// <param name="LocalEnd">Локальный конец аренды в часовом поясе компании.</param>
+/// <param name="StartUtcOffset">Выбранное UTC-смещение начала при неоднозначном местном времени.</param>
+/// <param name="EndUtcOffset">Выбранное UTC-смещение конца при неоднозначном местном времени.</param>
+/// <param name="IdempotencyKey">Ключ, повторно используемый при отправке той же формы.</param>
+/// <param name="ExpectedTariffVersion">Версия показанного клиенту предложения.</param>
+public sealed record CreatePublicBookingCommand(
+    string BusinessSlug,
+    Guid RoomId,
+    string ClientName,
+    DateTime LocalStart,
+    DateTime LocalEnd,
+    TimeSpan? StartUtcOffset,
+    TimeSpan? EndUtcOffset,
+    string IdempotencyKey,
+    long? ExpectedTariffVersion);
+
+/// <summary>Описывает отмену бронирования текущим клиентом.</summary>
+/// <param name="BookingId">Идентификатор бронирования.</param>
+/// <param name="ExpectedVersion">Версия брони, которую клиент видел перед отменой.</param>
+public sealed record CancelCustomerBookingCommand(Guid BookingId, long ExpectedVersion);
+
 /// <summary>Содержит операции хранения календаря с обязательной проверкой прав администратора.</summary>
 public interface IBookingStore
 {
@@ -136,6 +233,51 @@ public interface IBookingStore
     Task CancelForAdministratorAsync(
         Guid userId,
         CancelBookingCommand command,
+        CancellationToken cancellationToken);
+
+    /// <summary>Возвращает ограниченные публичные сведения о расписании и занятости компании.</summary>
+    /// <param name="businessSlug">Публичный идентификатор компании.</param>
+    /// <param name="localDate">Дата в часовом поясе компании.</param>
+    /// <param name="cancellationToken">Токен отмены операции.</param>
+    /// <returns>Данные активных залов и занятые интервалы без клиентских сведений.</returns>
+    Task<PublicBusinessAvailability> GetPublicAvailabilityAsync(
+        string businessSlug,
+        DateOnly localDate,
+        CancellationToken cancellationToken);
+
+    /// <summary>Рассчитывает публичное предложение после проверки активности, расписания и доступности зала.</summary>
+    /// <param name="request">Компания, зал и местные границы запрошенного интервала.</param>
+    /// <param name="cancellationToken">Токен отмены операции.</param>
+    /// <returns>Предложение с версией тарифа и детализацией.</returns>
+    Task<PriceQuote> CalculatePublicQuoteAsync(
+        PublicPriceQuoteRequest request,
+        CancellationToken cancellationToken);
+
+    /// <summary>Создаёт клиентскую бронь с владельцем из доверенного контекста.</summary>
+    /// <param name="userId">Идентификатор аутентифицированного клиента.</param>
+    /// <param name="command">Данные бронирования без идентификатора владельца и компании.</param>
+    /// <param name="cancellationToken">Токен отмены операции.</param>
+    /// <returns>Созданная бронь или сохранённый результат идемпотентного повтора.</returns>
+    Task<BookingCalendarItem> CreateForCustomerAsync(
+        Guid userId,
+        CreatePublicBookingCommand command,
+        CancellationToken cancellationToken);
+
+    /// <summary>Возвращает бронирования только указанного аутентифицированного клиента по всем компаниям.</summary>
+    /// <param name="userId">Идентификатор клиента из доверенного контекста.</param>
+    /// <param name="cancellationToken">Токен отмены операции.</param>
+    /// <returns>Список собственных бронирований без данных других клиентов.</returns>
+    Task<IReadOnlyList<CustomerBookingSummary>> GetBookingsForCustomerAsync(
+        Guid userId,
+        CancellationToken cancellationToken);
+
+    /// <summary>Отменяет только принадлежащую клиенту бронь под блокировкой версии и зала.</summary>
+    /// <param name="userId">Идентификатор клиента из доверенного контекста.</param>
+    /// <param name="command">Идентификатор и версия собственной брони.</param>
+    /// <param name="cancellationToken">Токен отмены операции.</param>
+    Task CancelForCustomerAsync(
+        Guid userId,
+        CancelCustomerBookingCommand command,
         CancellationToken cancellationToken);
 }
 
@@ -378,5 +520,86 @@ public sealed class BookingService(IBookingStore store)
         CancellationToken cancellationToken = default)
     {
         return store.CancelForAdministratorAsync(userId, command, cancellationToken);
+    }
+
+    /// <summary>Возвращает публичную доступность компании на выбранную дату.</summary>
+    /// <param name="businessSlug">Публичный идентификатор компании.</param>
+    /// <param name="localDate">Дата в часовом поясе компании.</param>
+    /// <param name="cancellationToken">Токен отмены операции.</param>
+    /// <returns>Активные залы и обезличенные занятые интервалы.</returns>
+    public Task<PublicBusinessAvailability> GetPublicAvailabilityAsync(
+        string businessSlug,
+        DateOnly localDate,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(businessSlug) || businessSlug.Length > 40)
+        {
+            throw new DomainValidationException("public.businessNotFound");
+        }
+
+        return store.GetPublicAvailabilityAsync(businessSlug, localDate, cancellationToken);
+    }
+
+    /// <summary>Рассчитывает публичную цену по действующему тарифу и проверяет занятость слота.</summary>
+    /// <param name="request">Параметры публичного предложения.</param>
+    /// <param name="cancellationToken">Токен отмены операции.</param>
+    /// <returns>Актуальное предложение с версией тарифа.</returns>
+    public Task<PriceQuote> GetPublicQuoteAsync(
+        PublicPriceQuoteRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(request.BusinessSlug) || request.BusinessSlug.Length > 40 || request.RoomId == Guid.Empty)
+        {
+            throw new DomainValidationException("public.businessNotFound");
+        }
+
+        return store.CalculatePublicQuoteAsync(request, cancellationToken);
+    }
+
+    /// <summary>Создаёт бронирование клиента с серверной проверкой тарифа и доступности.</summary>
+    /// <param name="userId">Идентификатор клиента из доверенного контекста.</param>
+    /// <param name="command">Данные публичной формы без доверенной идентичности.</param>
+    /// <param name="cancellationToken">Токен отмены операции.</param>
+    /// <returns>Созданная бронь или сохранённый результат повтора.</returns>
+    public Task<BookingCalendarItem> CreatePublicAsync(
+        Guid userId,
+        CreatePublicBookingCommand command,
+        CancellationToken cancellationToken = default)
+    {
+        var name = command.ClientName.Trim();
+        if (name.Length is < 1 or > 160)
+        {
+            throw new DomainValidationException("booking.clientNameInvalid");
+        }
+
+        if (string.IsNullOrWhiteSpace(command.IdempotencyKey) || command.IdempotencyKey.Length > 100)
+        {
+            throw new DomainValidationException("booking.idempotencyKeyInvalid");
+        }
+
+        return store.CreateForCustomerAsync(userId, command with { ClientName = name }, cancellationToken);
+    }
+
+    /// <summary>Возвращает список бронирований текущего клиента по всем компаниям.</summary>
+    /// <param name="userId">Идентификатор клиента из доверенного контекста.</param>
+    /// <param name="cancellationToken">Токен отмены операции.</param>
+    /// <returns>Только принадлежащие клиенту брони.</returns>
+    public Task<IReadOnlyList<CustomerBookingSummary>> GetCustomerBookingsAsync(
+        Guid userId,
+        CancellationToken cancellationToken = default)
+    {
+        return store.GetBookingsForCustomerAsync(userId, cancellationToken);
+    }
+
+    /// <summary>Отменяет одну из броней текущего клиента с проверкой ожидаемой версии.</summary>
+    /// <param name="userId">Идентификатор клиента из доверенного контекста.</param>
+    /// <param name="command">Идентификатор и версия брони.</param>
+    /// <param name="cancellationToken">Токен отмены операции.</param>
+    public Task CancelCustomerAsync(
+        Guid userId,
+        CancelCustomerBookingCommand command,
+        CancellationToken cancellationToken = default)
+    {
+        return store.CancelForCustomerAsync(userId, command, cancellationToken);
     }
 }

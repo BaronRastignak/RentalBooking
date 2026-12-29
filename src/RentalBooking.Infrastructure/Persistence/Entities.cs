@@ -142,6 +142,9 @@ public sealed class BookingEntity
     /// <summary>Возвращает или задаёт идентификатор пользователя, создавшего бронь.</summary>
     public Guid CreatedByUserId { get; set; }
 
+    /// <summary>Возвращает или задаёт идентификатор клиента-владельца; старые административные брони не имеют владельца.</summary>
+    public Guid? ClientUserId { get; set; }
+
     /// <summary>Возвращает или задаёт имя клиента, указанное администратором.</summary>
     public required string ClientName { get; set; }
 

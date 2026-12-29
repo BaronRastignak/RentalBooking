@@ -1,0 +1,623 @@
+@page "/b/{BusinessSlug}"
+@using Microsoft.AspNetCore.WebUtilities
+@using Microsoft.Extensions.Primitives
+@using RentalBooking.Core.Pricing
+@attribute [AllowAnonymous]
+@inject AuthenticationStateProvider AuthenticationStateProvider
+@inject BookingService BookingService
+@inject NavigationManager NavigationManager
+@inject IStringLocalizer<SharedResource> Text
+
+<PageTitle>@(_availability?.BusinessName ?? Text["public.title"]) - @Text["app.title"]</PageTitle>
+
+<div class="container py-4">
+    @if (_notFound)
+    {
+        <div class="alert alert-warning" role="alert">@Text["public.businessNotFound"]</div>
+    }
+    else if (_availability is null)
+    {
+        <p>@Text["common.loading"]</p>
+    }
+    else
+    {
+        <h1>@_availability.BusinessName</h1>
+        <p>@Text["public.description"]</p>
+
+        @if (!string.IsNullOrWhiteSpace(_error))
+        {
+            <div class="alert alert-warning" role="alert">@Text[_error]</div>
+        }
+        @if (_created)
+        {
+            <div class="alert alert-success" role="status">@Text["public.bookingCreated"]</div>
+        }
+
+        <div class="mb-3">
+            <label class="form-label" for="availability-date">@Text["public.date"]</label>
+            <input id="availability-date" class="form-control" type="date" disabled="@_isBusy" value="@_selectedDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)" @onchange="ChangeDateAsync" />
+        </div>
+
+        <h2 class="h4">@Text["public.availability"]</h2>
+        @if (_availability.Rooms.Count == 0)
+        {
+            <p>@Text["public.noRooms"]</p>
+        }
+        else
+        {
+            <div class="row g-3 mb-4">
+                @foreach (var room in _availability.Rooms)
+                {
+                    var isClosed = room.OpensAt is null || room.ClosesAt is null;
+                    <div class="col-12 col-md-6">
+                        <article class="card h-100" data-testid="public-room" data-room-id="@room.RoomId">
+                            <div class="card-body">
+                                <h3 class="h5">@room.RoomName</h3>
+                                <p>@(isClosed ? Text["schedule.closed"] : $"{room.OpensAt:HH:mm}–{room.ClosesAt:HH:mm}")</p>
+                                @if (room.BusyIntervals.Count == 0)
+                                {
+                                    <p class="text-success">@Text["public.noBusyIntervals"]</p>
+                                }
+                                else
+                                {
+                                    <p class="mb-1">@Text["public.busyIntervals"]</p>
+                                    <ul>
+                                        @foreach (var interval in room.BusyIntervals)
+                                        {
+                                            var localStart = TimeZoneInfo.ConvertTime(interval.StartUtc, TimeZoneInfo.FindSystemTimeZoneById(_availability.TimeZoneId));
+                                            var localEnd = TimeZoneInfo.ConvertTime(interval.EndUtc, TimeZoneInfo.FindSystemTimeZoneById(_availability.TimeZoneId));
+                                            <li>@localStart.ToString("HH:mm", CultureInfo.CurrentCulture)–@localEnd.ToString("HH:mm", CultureInfo.CurrentCulture)</li>
+                                        }
+                                    </ul>
+                                }
+                            </div>
+                        </article>
+                    </div>
+                }
+            </div>
+
+            <section class="card" aria-labelledby="public-booking-title">
+                <div class="card-body">
+                    <h2 id="public-booking-title" class="h4">@Text["public.createBooking"]</h2>
+                    <div class="mb-3">
+                        <label class="form-label" for="public-room">@Text["booking.room"]</label>
+                        <select id="public-room" class="form-select" disabled="@_isBusy" value="@_selectedRoomId" @onchange="ChangeRoom">
+                            <option value="">@Text["public.chooseRoom"]</option>
+                            @foreach (var room in _availability.Rooms)
+                            {
+                                <option value="@room.RoomId">@room.RoomName</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label" for="public-client-name">@Text["booking.clientName"]</label>
+                        <input id="public-client-name" class="form-control" maxlength="160" autocomplete="name" disabled="@_isBusy" value="@_clientName" @oninput="ChangeClientName" />
+                    </div>
+                    <div class="row g-3">
+                        <div class="col-12 col-md-6">
+                            <label class="form-label" for="public-start">@Text["booking.start"]</label>
+                            <input id="public-start" class="form-control" type="datetime-local" disabled="@_isBusy" value="@_startInput" @onchange="ChangeStart" />
+                            @if (GetOffsetOptions(_startInput).Count > 1)
+                            {
+                                <label class="form-label mt-2" for="public-start-offset">@Text["booking.utcOffset"]</label>
+                                <select id="public-start-offset" class="form-select" disabled="@_isBusy" value="@_startOffsetText" @onchange="ChangeStartOffset">
+                                    <option value="">@Text["booking.chooseOffset"]</option>
+                                    @foreach (var offset in GetOffsetOptions(_startInput))
+                                    {
+                                        <option value="@offset.ToString("c", CultureInfo.InvariantCulture)">@FormatUtcOffset(offset)</option>
+                                    }
+                                </select>
+                            }
+                        </div>
+                        <div class="col-12 col-md-6">
+                            <label class="form-label" for="public-end">@Text["booking.end"]</label>
+                            <input id="public-end" class="form-control" type="datetime-local" disabled="@_isBusy" value="@_endInput" @onchange="ChangeEnd" />
+                            @if (GetOffsetOptions(_endInput).Count > 1)
+                            {
+                                <label class="form-label mt-2" for="public-end-offset">@Text["booking.utcOffset"]</label>
+                                <select id="public-end-offset" class="form-select" disabled="@_isBusy" value="@_endOffsetText" @onchange="ChangeEndOffset">
+                                    <option value="">@Text["booking.chooseOffset"]</option>
+                                    @foreach (var offset in GetOffsetOptions(_endInput))
+                                    {
+                                        <option value="@offset.ToString("c", CultureInfo.InvariantCulture)">@FormatUtcOffset(offset)</option>
+                                    }
+                                </select>
+                            }
+                        </div>
+                    </div>
+                    <div class="mt-3 d-flex gap-2 flex-wrap">
+                        <button class="btn btn-outline-primary" type="button" data-testid="public-calculate-price" disabled="@_isBusy" @onclick="CalculateQuoteAsync">@Text["pricing.calculate"]</button>
+                        @if (_quote is not null)
+                        {
+                            <button class="btn btn-primary" type="button" data-testid="public-confirm-booking" disabled="@_isBusy" @onclick="ConfirmBookingAsync">@Text["booking.confirmPrice"]</button>
+                        }
+                    </div>
+                    @if (_quote is not null)
+                    {
+                        <p class="alert alert-info mt-3 mb-0" data-testid="public-price-quote">
+                            @Text["pricing.quote"]: <strong data-testid="public-quote-total">@_quote.Total.ToString("N2", CultureInfo.CurrentCulture) @_quote.Currency</strong>
+                        </p>
+                    }
+                </div>
+            </section>
+        }
+    }
+</div>
+
+@code {
+    /// <summary>Возвращает или задаёт публичный идентификатор компании из маршрута.</summary>
+    [Parameter]
+    public string BusinessSlug { get; set; } = string.Empty;
+
+    /// <summary>Хранит загруженные публичные данные компании и доступности.</summary>
+    private PublicBusinessAvailability? _availability;
+
+    /// <summary>Хранит рассчитанное для формы предложение цены.</summary>
+    private PriceQuote? _quote;
+
+    /// <summary>Хранит идентификатор выбранного зала.</summary>
+    private Guid? _selectedRoomId;
+
+    /// <summary>Хранит дату расписания в часовом поясе компании.</summary>
+    private DateOnly _selectedDate = DateOnly.FromDateTime(DateTime.UtcNow);
+
+    /// <summary>Хранит начало бронирования в формате элемента `datetime-local`.</summary>
+    private string _startInput = string.Empty;
+
+    /// <summary>Хранит конец бронирования в формате элемента `datetime-local`.</summary>
+    private string _endInput = string.Empty;
+
+    /// <summary>Хранит имя, которое будет показано в календаре бизнеса.</summary>
+    private string _clientName = string.Empty;
+
+    /// <summary>Хранит выбранное смещение начала неоднозначного местного времени.</summary>
+    private string _startOffsetText = string.Empty;
+
+    /// <summary>Хранит выбранное смещение конца неоднозначного местного времени.</summary>
+    private string _endOffsetText = string.Empty;
+
+    /// <summary>Хранит повторно используемый ключ одной отправки формы.</summary>
+    private string _idempotencyKey = Guid.NewGuid().ToString("N");
+
+    /// <summary>Хранит предыдущую версию ценового предложения.</summary>
+    private long? _previousTariffVersion;
+
+    /// <summary>Хранит идентификатор пользователя из доверенного principal.</summary>
+    private Guid _userId;
+
+    /// <summary>Показывает, найден ли публичный бизнес.</summary>
+    private bool _notFound;
+
+    /// <summary>Показывает, выполняется ли запрос или запись.</summary>
+    private bool _isBusy;
+
+    /// <summary>Показывает результат успешно созданной брони.</summary>
+    private bool _created;
+
+    /// <summary>Хранит код локализуемой ошибки.</summary>
+    private string? _error;
+
+    /// <inheritdoc />
+    protected override async Task OnParametersSetAsync()
+    {
+        var state = await AuthenticationStateProvider.GetAuthenticationStateAsync();
+        Guid.TryParse(state.User.FindFirstValue(ClaimTypes.NameIdentifier), out _userId);
+        RestoreDraftFromQuery();
+        await LoadAvailabilityAsync();
+        if (_quote is null && HasValidRange())
+        {
+            await CalculateQuoteAsync();
+        }
+    }
+
+    /// <summary>Загружает публичное расписание и занятость выбранной даты.</summary>
+    private async Task LoadAvailabilityAsync()
+    {
+        try
+        {
+            _availability = await BookingService.GetPublicAvailabilityAsync(BusinessSlug, _selectedDate);
+            _notFound = false;
+            if (string.IsNullOrEmpty(_startInput) || string.IsNullOrEmpty(_endInput))
+            {
+                _startInput = FormatLocalDateTime(_selectedDate.ToDateTime(new TimeOnly(10, 0)));
+                _endInput = FormatLocalDateTime(_selectedDate.ToDateTime(new TimeOnly(11, 0)));
+            }
+            if (_selectedRoomId is null || _availability.Rooms.All(room => room.RoomId != _selectedRoomId))
+            {
+                _selectedRoomId = _availability.Rooms.FirstOrDefault()?.RoomId;
+            }
+        }
+        catch (BookingConflictException exception) when (exception.Code == "public.businessNotFound")
+        {
+            _notFound = true;
+        }
+        catch (DomainValidationException exception)
+        {
+            _error = exception.Code;
+        }
+    }
+
+    /// <summary>Обновляет выбранную дату и загружает её публичную доступность.</summary>
+    /// <param name="args">Новое значение даты из формы.</param>
+    private async Task ChangeDateAsync(ChangeEventArgs args)
+    {
+        if (DateOnly.TryParse(args.Value?.ToString(), CultureInfo.InvariantCulture, out var date))
+        {
+            _selectedDate = date;
+            _startInput = FormatLocalDateTime(date.ToDateTime(new TimeOnly(10, 0)));
+            _endInput = FormatLocalDateTime(date.ToDateTime(new TimeOnly(11, 0)));
+            ResetQuote();
+            _isBusy = true;
+            try
+            {
+                await LoadAvailabilityAsync();
+            }
+            finally
+            {
+                _isBusy = false;
+            }
+        }
+    }
+
+    /// <summary>Выбирает активный зал и удаляет предложение, рассчитанное для другого зала.</summary>
+    /// <param name="args">Идентификатор выбранного зала.</param>
+    private void ChangeRoom(ChangeEventArgs args)
+    {
+        _selectedRoomId = Guid.TryParse(args.Value?.ToString(), out var roomId) ? roomId : null;
+        ResetQuote();
+    }
+
+    /// <summary>Обновляет имя клиента и сбрасывает привязанное к прежней форме предложение.</summary>
+    /// <param name="args">Новое значение имени.</param>
+    private void ChangeClientName(ChangeEventArgs args)
+    {
+        _clientName = args.Value?.ToString() ?? string.Empty;
+        ResetQuote();
+    }
+
+    /// <summary>Обновляет начало интервала и аннулирует предыдущее предложение.</summary>
+    /// <param name="args">Новое значение начала аренды.</param>
+    private void ChangeStart(ChangeEventArgs args)
+    {
+        _startInput = args.Value?.ToString() ?? string.Empty;
+        _startOffsetText = string.Empty;
+        ResetQuote();
+    }
+
+    /// <summary>Обновляет конец интервала и аннулирует предыдущее предложение.</summary>
+    /// <param name="args">Новое значение конца аренды.</param>
+    private void ChangeEnd(ChangeEventArgs args)
+    {
+        _endInput = args.Value?.ToString() ?? string.Empty;
+        _endOffsetText = string.Empty;
+        ResetQuote();
+    }
+
+    /// <summary>Сохраняет выбранное смещение начала неоднозначного локального времени.</summary>
+    /// <param name="args">Значение смещения UTC.</param>
+    private void ChangeStartOffset(ChangeEventArgs args)
+    {
+        _startOffsetText = args.Value?.ToString() ?? string.Empty;
+        ResetQuote();
+    }
+
+    /// <summary>Сохраняет выбранное смещение конца неоднозначного локального времени.</summary>
+    /// <param name="args">Значение смещения UTC.</param>
+    private void ChangeEndOffset(ChangeEventArgs args)
+    {
+        _endOffsetText = args.Value?.ToString() ?? string.Empty;
+        ResetQuote();
+    }
+
+    /// <summary>Запрашивает новое предложение по текущим параметрам формы.</summary>
+    private async Task CalculateQuoteAsync()
+    {
+        if (_isBusy)
+        {
+            return;
+        }
+        if (_selectedRoomId is null)
+        {
+            _error = "public.chooseRoom";
+            return;
+        }
+
+        if (!TryGetRange(out var localStart, out var localEnd))
+        {
+            _error = "booking.localDateTimeInvalid";
+            return;
+        }
+
+        _isBusy = true;
+        _error = null;
+        var requestKey = _idempotencyKey;
+        try
+        {
+            var quote = await BookingService.GetPublicQuoteAsync(new PublicPriceQuoteRequest(
+                BusinessSlug,
+                _selectedRoomId.Value,
+                localStart,
+                localEnd,
+                ParseOffset(_startOffsetText),
+                ParseOffset(_endOffsetText)));
+            if (requestKey != _idempotencyKey)
+            {
+                return;
+            }
+
+            _quote = quote;
+            if (_previousTariffVersion is not null && _previousTariffVersion != _quote.TariffVersion)
+            {
+                _error = "pricing.priceChanged";
+            }
+
+            _previousTariffVersion = null;
+        }
+        catch (BookingConflictException exception)
+        {
+            _quote = null;
+            _error = exception.Code;
+            await LoadAvailabilityAsync();
+        }
+        catch (DomainValidationException exception)
+        {
+            _quote = null;
+            _error = exception.Code;
+        }
+        catch (PricingValidationException exception)
+        {
+            _quote = null;
+            _error = exception.Code;
+        }
+        catch (BusinessAccessDeniedException)
+        {
+            _quote = null;
+            _error = "booking.roomInactive";
+            await LoadAvailabilityAsync();
+        }
+        finally
+        {
+            _isBusy = false;
+        }
+    }
+
+    /// <summary>Создаёт бронь после входа и явного подтверждения версии предложения.</summary>
+    private async Task ConfirmBookingAsync()
+    {
+        if (_isBusy)
+        {
+            return;
+        }
+        if (_quote is null || _selectedRoomId is null || !TryGetRange(out var localStart, out var localEnd))
+        {
+            _error = "pricing.quoteRequired";
+            return;
+        }
+
+        if (_userId == Guid.Empty)
+        {
+            var returnUrl = BuildBookingReturnUrl();
+            NavigationManager.NavigateTo($"/login?returnUrl={Uri.EscapeDataString(returnUrl)}", forceLoad: true);
+            return;
+        }
+
+        _isBusy = true;
+        _error = null;
+        var requestKey = _idempotencyKey;
+        try
+        {
+            await BookingService.CreatePublicAsync(_userId, new CreatePublicBookingCommand(
+                BusinessSlug,
+                _selectedRoomId.Value,
+                _clientName,
+                localStart,
+                localEnd,
+                ParseOffset(_startOffsetText),
+                ParseOffset(_endOffsetText),
+                _idempotencyKey,
+                _quote.TariffVersion));
+            NavigationManager.NavigateTo("/my-bookings", forceLoad: true);
+        }
+        catch (PriceConfirmationRequiredException exception)
+        {
+            if (requestKey == _idempotencyKey)
+            {
+                _quote = exception.Quote;
+                _error = "pricing.priceChanged";
+            }
+        }
+        catch (BookingConflictException exception)
+        {
+            _quote = null;
+            _error = exception.Code;
+            await LoadAvailabilityAsync();
+        }
+        catch (DomainValidationException exception)
+        {
+            _quote = null;
+            _error = exception.Code;
+        }
+        catch (PricingValidationException exception)
+        {
+            _quote = null;
+            _error = exception.Code;
+        }
+        catch (BusinessAccessDeniedException)
+        {
+            _quote = null;
+            _error = "booking.roomInactive";
+            await LoadAvailabilityAsync();
+        }
+        finally
+        {
+            _isBusy = false;
+        }
+    }
+
+    /// <summary>Восстанавливает параметры бронирования из безопасного локального адреса возврата.</summary>
+    private void RestoreDraftFromQuery()
+    {
+        Dictionary<string, StringValues> query = QueryHelpers.ParseQuery(NavigationManager.ToAbsoluteUri(NavigationManager.Uri).Query);
+        if (query.TryGetValue("date", out var dateValue) && DateOnly.TryParse(dateValue, CultureInfo.InvariantCulture, out var date))
+        {
+            _selectedDate = date;
+        }
+
+        if (query.TryGetValue("room", out var roomValue) && Guid.TryParse(roomValue, out var roomId))
+        {
+            _selectedRoomId = roomId;
+        }
+
+        if (query.TryGetValue("start", out var startValue) && TryParseLocalDateTime(startValue.ToString(), out var start))
+        {
+            _startInput = FormatLocalDateTime(start);
+        }
+
+        if (query.TryGetValue("end", out var endValue) && TryParseLocalDateTime(endValue.ToString(), out var end))
+        {
+            _endInput = FormatLocalDateTime(end);
+        }
+
+        if (query.TryGetValue("name", out var nameValue))
+        {
+            _clientName = nameValue.ToString();
+        }
+
+        if (query.TryGetValue("key", out var keyValue) && keyValue.ToString().Length is > 0 and <= 100)
+        {
+            _idempotencyKey = keyValue.ToString();
+        }
+
+        if (query.TryGetValue("startOffset", out var startOffsetValue))
+        {
+            _startOffsetText = startOffsetValue.ToString();
+        }
+
+        if (query.TryGetValue("endOffset", out var endOffsetValue))
+        {
+            _endOffsetText = endOffsetValue.ToString();
+        }
+
+        if (query.TryGetValue("tariff", out var tariffValue) && long.TryParse(tariffValue, CultureInfo.InvariantCulture, out var tariffVersion))
+        {
+            _previousTariffVersion = tariffVersion;
+        }
+
+        _created = query.ContainsKey("created");
+    }
+
+    /// <summary>Строит локальный адрес возврата с теми же параметрами формы и ключом повтора.</summary>
+    /// <returns>Относительный адрес публичной страницы бронирования.</returns>
+    private string BuildBookingReturnUrl()
+    {
+        var values = new Dictionary<string, string?>
+        {
+            ["date"] = _selectedDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+            ["room"] = _selectedRoomId?.ToString("D"),
+            ["start"] = FormatReturnDateTime(_startInput),
+            ["end"] = FormatReturnDateTime(_endInput),
+            ["name"] = _clientName,
+            ["key"] = _idempotencyKey,
+            ["startOffset"] = _startOffsetText,
+            ["endOffset"] = _endOffsetText,
+            ["tariff"] = _quote?.TariffVersion.ToString(CultureInfo.InvariantCulture)
+        };
+        return QueryHelpers.AddQueryString($"/b/{Uri.EscapeDataString(BusinessSlug)}", values);
+    }
+
+    /// <summary>Форматирует проверенное местное время для инвариантного адреса возврата.</summary>
+    /// <param name="value">Текущее значение поля местного времени.</param>
+    /// <returns>Значение в формате yyyy-MM-dd'T'HH:mm или пустая строка для некорректного ввода.</returns>
+    private static string FormatReturnDateTime(string value)
+    {
+        return TryParseLocalDateTime(value, out var local) ? FormatLocalDateTime(local) : string.Empty;
+    }
+
+    /// <summary>Проверяет и разбирает обе местные границы с точностью до минуты.</summary>
+    /// <param name="localStart">Разобранное местное начало.</param>
+    /// <param name="localEnd">Разобранное местное окончание.</param>
+    /// <returns><see langword="true"/>, если обе границы имеют допустимый формат.</returns>
+    private bool TryGetRange(out DateTime localStart, out DateTime localEnd)
+    {
+        var startValid = TryParseLocalDateTime(_startInput, out localStart);
+        var endValid = TryParseLocalDateTime(_endInput, out localEnd);
+        localStart = DateTime.SpecifyKind(localStart, DateTimeKind.Unspecified);
+        localEnd = DateTime.SpecifyKind(localEnd, DateTimeKind.Unspecified);
+        return startValid && endValid;
+    }
+
+    /// <summary>Разбирает стандартное значение HTML и совместимый текстовый формат браузера.</summary>
+    /// <param name="value">Значение поля местной даты и времени.</param>
+    /// <param name="local">Разобранная местная дата и время.</param>
+    /// <returns><see langword="true"/>, если значение можно интерпретировать без преобразования часового пояса.</returns>
+    private static bool TryParseLocalDateTime(string value, out DateTime local)
+    {
+        if (DateTime.TryParseExact(
+                value,
+                ["yyyy-MM-dd'T'HH:mm", "yyyy-MM-dd'T'HH:mm:ss"],
+                CultureInfo.InvariantCulture,
+                DateTimeStyles.None,
+                out local))
+        {
+            return true;
+        }
+
+        return DateTime.TryParse(value, CultureInfo.CurrentCulture, DateTimeStyles.None, out local);
+    }
+
+    /// <summary>Проверяет, что введённый диапазон можно повторно рассчитать после возврата со входа.</summary>
+    /// <returns><see langword="true"/>, если обе границы формы корректны.</returns>
+    private bool HasValidRange()
+    {
+        return TryGetRange(out _, out _);
+    }
+
+    /// <summary>Возвращает допустимые смещения для неоднозначного местного времени.</summary>
+    /// <param name="value">Значение элемента `datetime-local`.</param>
+    /// <returns>Возможные смещения часового пояса бизнеса.</returns>
+    private IReadOnlyList<TimeSpan> GetOffsetOptions(string value)
+    {
+        if (_availability is null || !TryParseLocalDateTime(value, out var local))
+        {
+            return [];
+        }
+
+        var timeZone = TimeZoneInfo.FindSystemTimeZoneById(_availability.TimeZoneId);
+        return timeZone.IsAmbiguousTime(local) ? timeZone.GetAmbiguousTimeOffsets(local) : [];
+    }
+
+    /// <summary>Удаляет предложение и создаёт новый ключ для изменённого запроса.</summary>
+    private void ResetQuote()
+    {
+        _quote = null;
+        _previousTariffVersion = null;
+        _idempotencyKey = Guid.NewGuid().ToString("N");
+        _error = null;
+    }
+
+    /// <summary>Форматирует местное значение без смещения для формы браузера.</summary>
+    /// <param name="value">Локальная дата и время.</param>
+    /// <returns>Строка, соответствующая формату `datetime-local`.</returns>
+    private static string FormatLocalDateTime(DateTime value)
+    {
+        return DateTime.SpecifyKind(value, DateTimeKind.Unspecified).ToString("yyyy-MM-dd'T'HH:mm", CultureInfo.InvariantCulture);
+    }
+
+    /// <summary>Преобразует строковое значение смещения UTC в nullable-значение.</summary>
+    /// <param name="value">Текст смещения.</param>
+    /// <returns>Смещение либо <see langword="null"/>, если его не выбирали.</returns>
+    private static TimeSpan? ParseOffset(string value)
+    {
+        return TimeSpan.TryParse(value, CultureInfo.InvariantCulture, out var offset) ? offset : null;
+    }
+
+    /// <summary>Форматирует смещение UTC для списка выбора.</summary>
+    /// <param name="offset">Допустимое смещение часового пояса.</param>
+    /// <returns>Читаемая подпись со знаком и часами.</returns>
+    private static string FormatUtcOffset(TimeSpan offset)
+    {
+        var minutes = (int)offset.TotalMinutes;
+        var magnitude = Math.Abs(minutes);
+        return $"UTC{(minutes < 0 ? "-" : "+")}{magnitude / 60:00}:{magnitude % 60:00}";
+    }
+}

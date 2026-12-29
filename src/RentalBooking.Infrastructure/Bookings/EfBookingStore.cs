@@ -171,6 +171,55 @@ public sealed class EfBookingStore(IDbContextFactory<AppDbContext> contextFactor
         await using var context = await contextFactory.CreateDbContextAsync(cancellationToken);
         await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
         await EnsureAdministratorAsync(context, userId, command.BusinessId, cancellationToken);
+        return await CreateBookingWithinTransactionAsync(context, transaction, userId, null, command, cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public async Task<BookingCalendarItem> CreateForCustomerAsync(
+        Guid userId,
+        CreatePublicBookingCommand command,
+        CancellationToken cancellationToken)
+    {
+        await using var context = await contextFactory.CreateDbContextAsync(cancellationToken);
+        await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
+        var businessId = await context.Businesses.AsNoTracking()
+            .Where(business => business.Slug == command.BusinessSlug)
+            .Select(business => business.Id)
+            .SingleOrDefaultAsync(cancellationToken);
+        if (businessId == Guid.Empty)
+        {
+            throw new BookingConflictException("public.businessNotFound");
+        }
+
+        var bookingCommand = new CreateBookingCommand(
+            businessId,
+            command.RoomId,
+            command.ClientName,
+            command.LocalStart,
+            command.LocalEnd,
+            command.StartUtcOffset,
+            command.EndUtcOffset,
+            command.IdempotencyKey,
+            command.ExpectedTariffVersion);
+        return await CreateBookingWithinTransactionAsync(context, transaction, userId, userId, bookingCommand, cancellationToken);
+    }
+
+    /// <summary>Проверяет и атомарно создаёт административную или клиентскую бронь.</summary>
+    /// <param name="context">Контекст с открытой транзакцией.</param>
+    /// <param name="transaction">Транзакция бронирования.</param>
+    /// <param name="createdByUserId">Идентификатор пользователя, выполнившего создание.</param>
+    /// <param name="clientUserId">Идентификатор владельца-клиента либо <see langword="null"/> для старого административного сценария.</param>
+    /// <param name="command">Проверенные данные брони без доверенной идентичности.</param>
+    /// <param name="cancellationToken">Токен отмены операции.</param>
+    /// <returns>Созданная бронь или сохранённый результат идемпотентного повтора.</returns>
+    private async Task<BookingCalendarItem> CreateBookingWithinTransactionAsync(
+        AppDbContext context,
+        Microsoft.EntityFrameworkCore.Storage.IDbContextTransaction transaction,
+        Guid createdByUserId,
+        Guid? clientUserId,
+        CreateBookingCommand command,
+        CancellationToken cancellationToken)
+    {
         var timeZone = await GetBusinessTimeZoneAsync(context, command.BusinessId, cancellationToken);
         var (startUtc, endUtc) = BookingTimeRules.ResolveRange(
             command.LocalStart,
@@ -184,6 +233,7 @@ public sealed class EfBookingStore(IDbContextFactory<AppDbContext> contextFactor
             cancellationToken);
         if (existing is not null)
         {
+            EnsureIdempotentOwner(existing, createdByUserId, clientUserId);
             return await ReturnIdempotentResultAsync(context, existing, command, startUtc, endUtc, cancellationToken);
         }
 
@@ -191,6 +241,15 @@ public sealed class EfBookingStore(IDbContextFactory<AppDbContext> contextFactor
         if (lockedIds.Count != 1)
         {
             throw new BusinessAccessDeniedException();
+        }
+
+        existing = await context.Bookings.AsNoTracking().SingleOrDefaultAsync(
+            booking => booking.BusinessId == command.BusinessId && booking.IdempotencyKey == command.IdempotencyKey,
+            cancellationToken);
+        if (existing is not null)
+        {
+            EnsureIdempotentOwner(existing, createdByUserId, clientUserId);
+            return await ReturnIdempotentResultAsync(context, existing, command, startUtc, endUtc, cancellationToken);
         }
 
         var room = await context.Rooms.SingleOrDefaultAsync(
@@ -215,7 +274,8 @@ public sealed class EfBookingStore(IDbContextFactory<AppDbContext> contextFactor
             Id = bookingId,
             BusinessId = command.BusinessId,
             RoomId = room.Id,
-            CreatedByUserId = userId,
+            CreatedByUserId = createdByUserId,
+            ClientUserId = clientUserId,
             ClientName = command.ClientName,
             StartUtc = startUtc,
             EndUtc = endUtc,
@@ -252,6 +312,7 @@ public sealed class EfBookingStore(IDbContextFactory<AppDbContext> contextFactor
                 throw;
             }
 
+            EnsureIdempotentOwner(duplicate, createdByUserId, clientUserId);
             return await ReturnIdempotentResultAsync(retryContext, duplicate, command, startUtc, endUtc, cancellationToken);
         }
 
@@ -392,6 +453,195 @@ public sealed class EfBookingStore(IDbContextFactory<AppDbContext> contextFactor
         }
     }
 
+    /// <inheritdoc />
+    public async Task<PublicBusinessAvailability> GetPublicAvailabilityAsync(
+        string businessSlug,
+        DateOnly localDate,
+        CancellationToken cancellationToken)
+    {
+        await using var context = await contextFactory.CreateDbContextAsync(cancellationToken);
+        var business = await context.Businesses.AsNoTracking()
+            .Where(candidate => candidate.Slug == businessSlug)
+            .Select(candidate => new { candidate.Id, candidate.Name, candidate.Slug, candidate.TimeZoneId })
+            .SingleOrDefaultAsync(cancellationToken) ?? throw new BookingConflictException("public.businessNotFound");
+        var timeZone = TimeZoneInfo.FindSystemTimeZoneById(business.TimeZoneId);
+        var startUtc = BookingTimeRules.GetDateStartUtc(localDate, timeZone);
+        var endUtc = BookingTimeRules.GetDateStartUtc(localDate.AddDays(1), timeZone);
+        var rooms = await context.Rooms.AsNoTracking()
+            .Where(room => room.BusinessId == business.Id && room.IsActive)
+            .OrderBy(room => room.Name)
+            .Select(room => new { room.Id, room.Name })
+            .ToListAsync(cancellationToken);
+        var roomIds = rooms.Select(room => room.Id).ToArray();
+        if (roomIds.Length == 0)
+        {
+            return new PublicBusinessAvailability(business.Name, business.Slug, business.TimeZoneId, localDate, []);
+        }
+
+        var schedules = await context.WorkingHours.AsNoTracking()
+            .Where(hours => hours.BusinessId == business.Id && roomIds.Contains(hours.RoomId) &&
+                            hours.Day == localDate.DayOfWeek)
+            .ToListAsync(cancellationToken);
+        var occupied = await context.Bookings.AsNoTracking()
+            .Where(booking => booking.BusinessId == business.Id && roomIds.Contains(booking.RoomId) &&
+                              booking.Status != BookingStatus.Cancelled && booking.StartUtc < endUtc && booking.EndUtc > startUtc)
+            .Select(booking => new { booking.RoomId, booking.StartUtc, booking.EndUtc })
+            .ToListAsync(cancellationToken);
+
+        return new PublicBusinessAvailability(
+            business.Name,
+            business.Slug,
+            business.TimeZoneId,
+            localDate,
+            [.. rooms.Select(room =>
+            {
+                var schedule = schedules.SingleOrDefault(hours => hours.RoomId == room.Id);
+                var intervals = occupied
+                    .Where(booking => booking.RoomId == room.Id)
+                    .Select(booking => new PublicBusyInterval(
+                        booking.StartUtc < startUtc ? startUtc : booking.StartUtc,
+                        booking.EndUtc > endUtc ? endUtc : booking.EndUtc))
+                    .OrderBy(interval => interval.StartUtc)
+                    .ToArray();
+                return new PublicRoomAvailability(room.Id, room.Name, schedule?.OpensAt, schedule?.ClosesAt, intervals);
+            })]);
+    }
+
+    /// <inheritdoc />
+    public async Task<PriceQuote> CalculatePublicQuoteAsync(
+        PublicPriceQuoteRequest request,
+        CancellationToken cancellationToken)
+    {
+        await using var context = await contextFactory.CreateDbContextAsync(cancellationToken);
+        await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
+        var businessId = await context.Businesses.AsNoTracking()
+            .Where(business => business.Slug == request.BusinessSlug)
+            .Select(business => business.Id)
+            .SingleOrDefaultAsync(cancellationToken);
+        if (businessId == Guid.Empty)
+        {
+            throw new BookingConflictException("public.businessNotFound");
+        }
+
+        var lockedIds = await LockRoomsAsync(context, businessId, [request.RoomId], cancellationToken);
+        if (lockedIds.Count != 1)
+        {
+            throw new BusinessAccessDeniedException();
+        }
+
+        var room = await context.Rooms.SingleAsync(
+            candidate => candidate.BusinessId == businessId && candidate.Id == request.RoomId,
+            cancellationToken);
+        if (!room.IsActive)
+        {
+            throw new BookingConflictException("booking.roomInactive");
+        }
+
+        var timeZone = await GetBusinessTimeZoneAsync(context, businessId, cancellationToken);
+        var (startUtc, endUtc) = BookingTimeRules.ResolveRange(
+            request.LocalStart,
+            request.LocalEnd,
+            request.StartUtcOffset,
+            request.EndUtcOffset,
+            timeZone);
+        var schedule = await GetScheduleAsync(context, businessId, room.Id, cancellationToken);
+        EnsureScheduleCoverage(request.LocalStart, request.LocalEnd, schedule);
+        await EnsureNoOverlapAsync(context, businessId, room.Id, startUtc, endUtc, null, cancellationToken);
+        var tariffPlan = await GetTariffPlanAsync(context, room, cancellationToken);
+        var quote = PriceCalculator.Calculate(startUtc, endUtc, timeZone, tariffPlan);
+        await transaction.CommitAsync(cancellationToken);
+        return quote;
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<CustomerBookingSummary>> GetBookingsForCustomerAsync(
+        Guid userId,
+        CancellationToken cancellationToken)
+    {
+        await using var context = await contextFactory.CreateDbContextAsync(cancellationToken);
+        var rows = await context.Bookings.AsNoTracking()
+            .Where(booking => booking.ClientUserId == userId)
+            .Join(context.Businesses.AsNoTracking(), booking => booking.BusinessId, business => business.Id,
+                (booking, business) => new { booking, business })
+            .Join(context.Rooms.AsNoTracking(), pair => new { pair.booking.BusinessId, pair.booking.RoomId },
+                room => new { room.BusinessId, RoomId = room.Id }, (pair, room) => new
+                {
+                    pair.booking.Id,
+                    BusinessName = pair.business.Name,
+                    BusinessSlug = pair.business.Slug,
+                    BusinessTimeZoneId = pair.business.TimeZoneId,
+                    RoomName = room.Name,
+                    pair.booking.StartUtc,
+                    pair.booking.EndUtc,
+                    pair.booking.Status,
+                    pair.booking.Version,
+                    pair.booking.TotalPrice,
+                    pair.booking.PriceCurrency
+                })
+            .OrderByDescending(row => row.StartUtc)
+            .ToListAsync(cancellationToken);
+        return [.. rows.Select(row => new CustomerBookingSummary(
+            row.Id,
+            row.BusinessName,
+            row.BusinessSlug,
+            row.BusinessTimeZoneId,
+            row.RoomName,
+            row.StartUtc,
+            row.EndUtc,
+            row.Status,
+            row.Version,
+            row.TotalPrice,
+            row.PriceCurrency))];
+    }
+
+    /// <inheritdoc />
+    public async Task CancelForCustomerAsync(
+        Guid userId,
+        CancelCustomerBookingCommand command,
+        CancellationToken cancellationToken)
+    {
+        await using var context = await contextFactory.CreateDbContextAsync(cancellationToken);
+        await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
+        var lockedBooking = await context.Bookings.AsNoTracking()
+            .Where(booking => booking.Id == command.BookingId && booking.ClientUserId == userId)
+            .ForUpdate()
+            .Select(booking => new { booking.Id, booking.BusinessId })
+            .SingleOrDefaultAsync(cancellationToken);
+        if (lockedBooking is null)
+        {
+            throw new BusinessAccessDeniedException();
+        }
+
+        var booking = await context.Bookings.SingleAsync(
+            candidate => candidate.Id == lockedBooking.Id && candidate.ClientUserId == userId,
+            cancellationToken);
+        var lockedRoomIds = await LockRoomsAsync(context, booking.BusinessId, [booking.RoomId], cancellationToken);
+        if (lockedRoomIds.Count != 1)
+        {
+            throw new BusinessAccessDeniedException();
+        }
+
+        EnsureExpectedVersion(booking, command.ExpectedVersion);
+        if (booking.Status == BookingStatus.Cancelled)
+        {
+            await transaction.CommitAsync(cancellationToken);
+            return;
+        }
+
+        booking.Status = BookingStatus.Cancelled;
+        booking.Version++;
+        try
+        {
+            await context.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            await transaction.RollbackAsync(cancellationToken);
+            throw new BookingConflictException("booking.versionConflict");
+        }
+    }
+
     /// <summary>Находит или возвращает существующую бронь по уникальному ключу повторного запроса.</summary>
     /// <param name="context">Контекст для чтения связанного зала.</param>
     /// <param name="existing">Существующая бронь с таким же ключом.</param>
@@ -419,6 +669,19 @@ public sealed class EfBookingStore(IDbContextFactory<AppDbContext> contextFactor
             .Select(room => room.Name)
             .SingleAsync(cancellationToken);
         return ToCalendarItem(existing, roomName);
+    }
+
+    /// <summary>Не позволяет повторному ключу раскрыть бронь другого пользователя или владельца.</summary>
+    /// <param name="existing">Существующая бронь с таким же ключом.</param>
+    /// <param name="createdByUserId">Доверенный идентификатор пользователя исходного запроса.</param>
+    /// <param name="clientUserId">Доверенный идентификатор владельца клиентской брони.</param>
+    /// <exception cref="BookingConflictException">Ключ принадлежит другому запросу или пользователю.</exception>
+    private static void EnsureIdempotentOwner(BookingEntity existing, Guid createdByUserId, Guid? clientUserId)
+    {
+        if (existing.CreatedByUserId != createdByUserId || existing.ClientUserId != clientUserId)
+        {
+            throw new BookingConflictException("booking.idempotencyConflict");
+        }
     }
 
     /// <summary>Блокирует строки залов по возрастанию идентификатора для согласования всех изменений.</summary>
