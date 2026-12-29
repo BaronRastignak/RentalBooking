@@ -50,7 +50,8 @@
   <data name="schedule.closesAt" xml:space="preserve"><value>Closes at</value></data>
   <data name="schedule.closed" xml:space="preserve"><value>Closed</value></data>
   <data name="schedule.incomplete" xml:space="preserve"><value>Enter both opening and closing times.</value></data>
-  <data name="schedule.invalidInterval" xml:space="preserve"><value>Closing time must be later than opening time.</value></data>
+  <data name="schedule.invalidInterval" xml:space="preserve"><value>Closing time must be later than opening time, or midnight.</value></data>
+  <data name="schedule.activeBookings" xml:space="preserve"><value>The updated schedule would exclude an existing active booking.</value></data>
   <data name="schedule.requiresSevenDays" xml:space="preserve"><value>Specify each day of the week exactly once.</value></data>
   <data name="schedule.invalidTime" xml:space="preserve"><value>Enter opening and closing times in a valid format.</value></data>
   <data name="day.0" xml:space="preserve"><value>Sunday</value></data>
@@ -63,6 +64,45 @@
   <data name="common.save" xml:space="preserve"><value>Save</value></data>
   <data name="common.cancel" xml:space="preserve"><value>Cancel</value></data>
   <data name="common.edit" xml:space="preserve"><value>Edit</value></data>
+  <data name="calendar.title" xml:space="preserve"><value>Booking calendar</value></data>
+  <data name="calendar.description" xml:space="preserve"><value>View and manage room bookings in the business time zone.</value></data>
+  <data name="calendar.day" xml:space="preserve"><value>Day</value></data>
+  <data name="calendar.week" xml:space="preserve"><value>Week</value></data>
+  <data name="calendar.previous" xml:space="preserve"><value>Previous</value></data>
+  <data name="calendar.next" xml:space="preserve"><value>Next</value></data>
+  <data name="calendar.refresh" xml:space="preserve"><value>Refresh</value></data>
+  <data name="calendar.filters" xml:space="preserve"><value>Rooms</value></data>
+  <data name="calendar.emptyRooms" xml:space="preserve"><value>Add an active room before scheduling a booking.</value></data>
+  <data name="calendar.emptyBookings" xml:space="preserve"><value>No bookings in this period.</value></data>
+  <data name="booking.create" xml:space="preserve"><value>New booking</value></data>
+  <data name="booking.edit" xml:space="preserve"><value>Move booking</value></data>
+  <data name="booking.clientName" xml:space="preserve"><value>Client name</value></data>
+  <data name="booking.room" xml:space="preserve"><value>Room</value></data>
+  <data name="booking.start" xml:space="preserve"><value>Start</value></data>
+  <data name="booking.end" xml:space="preserve"><value>End</value></data>
+  <data name="booking.utcOffset" xml:space="preserve"><value>UTC offset</value></data>
+  <data name="booking.chooseOffset" xml:space="preserve"><value>Choose an occurrence</value></data>
+  <data name="booking.save" xml:space="preserve"><value>Save booking</value></data>
+  <data name="booking.move" xml:space="preserve"><value>Move</value></data>
+  <data name="booking.cancel" xml:space="preserve"><value>Cancel booking</value></data>
+  <data name="booking.status.pending" xml:space="preserve"><value>Pending</value></data>
+  <data name="booking.status.confirmed" xml:space="preserve"><value>Confirmed</value></data>
+  <data name="booking.status.cancelled" xml:space="preserve"><value>Cancelled</value></data>
+  <data name="booking.invalidInterval" xml:space="preserve"><value>The end must be after the start.</value></data>
+  <data name="booking.localDateTimeInvalid" xml:space="preserve"><value>Enter a valid local date and time.</value></data>
+  <data name="booking.localTimeInvalid" xml:space="preserve"><value>This local time does not exist because the clocks change.</value></data>
+  <data name="booking.timeOffsetRequired" xml:space="preserve"><value>Choose which occurrence of this repeated local time you mean.</value></data>
+  <data name="booking.timeOffsetInvalid" xml:space="preserve"><value>The selected UTC offset is not valid for this local time.</value></data>
+  <data name="booking.minutePrecisionRequired" xml:space="preserve"><value>Enter times to the nearest minute.</value></data>
+  <data name="booking.calendarRangeInvalid" xml:space="preserve"><value>Choose a day or a week.</value></data>
+  <data name="booking.clientNameInvalid" xml:space="preserve"><value>Enter a client name of up to 160 characters.</value></data>
+  <data name="booking.idempotencyKeyInvalid" xml:space="preserve"><value>The booking request could not be identified safely. Please try again.</value></data>
+  <data name="booking.roomInactive" xml:space="preserve"><value>This room is no longer active.</value></data>
+  <data name="booking.overlap" xml:space="preserve"><value>This room already has a booking during that time.</value></data>
+  <data name="booking.idempotencyConflict" xml:space="preserve"><value>This request key was already used for a different booking.</value></data>
+  <data name="booking.outsideWorkingHours" xml:space="preserve"><value>The booking must fit the room schedule for every affected day.</value></data>
+  <data name="booking.versionConflict" xml:space="preserve"><value>This booking changed elsewhere. Refresh the calendar and try again.</value></data>
+  <data name="booking.cancelled" xml:space="preserve"><value>A cancelled booking cannot be moved.</value></data>
   <data name="notFound.title" xml:space="preserve"><value>Page not found</value></data>
   <data name="notFound.message" xml:space="preserve"><value>The requested page does not exist.</value></data>
 </root>

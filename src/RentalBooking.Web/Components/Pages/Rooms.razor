@@ -16,6 +16,10 @@
         <p>@Text["businesses.timeZone"]: @_business.TimeZoneId</p>
     }
     <h2 class="h3">@Text["rooms.title"]</h2>
+    @if (_business is not null)
+    {
+        <a class="btn btn-outline-primary mb-3" href="/businesses/@BusinessId/calendar">@Text["calendar.title"]</a>
+    }
 
     @if (!string.IsNullOrWhiteSpace(_error))
     {
@@ -186,6 +190,10 @@
         {
             _isAdministrator = false;
             _error = "businesses.accessDenied";
+        }
+        catch (BookingConflictException exception)
+        {
+            _error = exception.Code;
         }
     }
 

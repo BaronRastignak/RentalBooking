@@ -1,4 +1,6 @@
+using EntityFrameworkCore.Locking.PostgreSQL;
 using Microsoft.EntityFrameworkCore;
+using RentalBooking.Core.Bookings;
 
 namespace RentalBooking.Infrastructure.Persistence;
 
@@ -20,6 +22,16 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
     
     /// <summary>Возвращает набор записей недельного расписания залов.</summary>
     public DbSet<WorkingHoursEntity> WorkingHours => Set<WorkingHoursEntity>();
+
+    /// <summary>Возвращает набор бронирований.</summary>
+    public DbSet<BookingEntity> Bookings => Set<BookingEntity>();
+
+    /// <summary>Включает поддержку блокировок строк PostgreSQL для всех фабрик контекста.</summary>
+    /// <param name="optionsBuilder">Параметры контекста базы данных.</param>
+    protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
+    {
+        optionsBuilder.UseLocking();
+    }
 
     /// <summary>Настраивает имена таблиц, индексы, связи и ограничение интервалов расписания.</summary>
     /// <param name="modelBuilder"><see cref="ModelBuilder"/> модели EF Core.</param>
@@ -79,7 +91,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
             entity.ToTable("working_hours", table => table.HasCheckConstraint(
                 "ck_working_hours_interval",
                 "(\"OpensAt\" IS NULL AND \"ClosesAt\" IS NULL) OR " +
-                "(\"OpensAt\" IS NOT NULL AND \"ClosesAt\" IS NOT NULL AND \"OpensAt\" < \"ClosesAt\")"));
+                "(\"OpensAt\" IS NOT NULL AND \"ClosesAt\" IS NOT NULL AND " +
+                "(\"OpensAt\" < \"ClosesAt\" OR (\"ClosesAt\" = TIME '00:00:00' AND \"OpensAt\" > TIME '00:00:00')))"));
             entity.HasKey(hours => new { hours.BusinessId, hours.RoomId, hours.Day });
             entity.Property(hours => hours.Day).HasConversion<int>();
             entity.HasOne(hours => hours.Room)
@@ -87,6 +100,28 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
                 .HasForeignKey(hours => new { hours.BusinessId, hours.RoomId })
                 .HasPrincipalKey(room => new { room.BusinessId, room.Id })
                 .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<BookingEntity>(entity =>
+        {
+            entity.ToTable("bookings");
+            entity.HasKey(booking => booking.Id);
+            entity.HasAlternateKey(booking => new { booking.BusinessId, booking.Id });
+            entity.Property(booking => booking.ClientName).HasMaxLength(160).IsRequired();
+            entity.Property(booking => booking.Status).HasConversion<string>().HasMaxLength(16).IsRequired();
+            entity.Property(booking => booking.IdempotencyKey).HasMaxLength(100).IsRequired();
+            entity.Property(booking => booking.Version).IsConcurrencyToken();
+            entity.HasIndex(booking => new { booking.BusinessId, booking.IdempotencyKey }).IsUnique();
+            entity.HasIndex(booking => new { booking.BusinessId, booking.RoomId, booking.StartUtc, booking.EndUtc });
+            entity.HasOne<RoomEntity>()
+                .WithMany()
+                .HasForeignKey(booking => new { booking.BusinessId, booking.RoomId })
+                .HasPrincipalKey(room => new { room.BusinessId, room.Id })
+                .OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne<UserEntity>()
+                .WithMany()
+                .HasForeignKey(booking => booking.CreatedByUserId)
+                .OnDelete(DeleteBehavior.Restrict);
         });
     }
 }

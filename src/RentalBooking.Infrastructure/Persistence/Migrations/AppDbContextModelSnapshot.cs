@@ -22,6 +22,63 @@ namespace RentalBooking.Infrastructure.Persistence.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("RentalBooking.Infrastructure.Persistence.BookingEntity", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("BusinessId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ClientName")
+                        .IsRequired()
+                        .HasMaxLength(160)
+                        .HasColumnType("character varying(160)");
+
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("CreatedByUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("EndUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("IdempotencyKey")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<Guid>("RoomId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("StartUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Id");
+
+                    b.HasAlternateKey("BusinessId", "Id");
+
+                    b.HasIndex("CreatedByUserId");
+
+                    b.HasIndex("BusinessId", "IdempotencyKey")
+                        .IsUnique();
+
+                    b.HasIndex("BusinessId", "RoomId", "StartUtc", "EndUtc");
+
+                    b.ToTable("bookings", (string)null);
+                });
+
             modelBuilder.Entity("RentalBooking.Infrastructure.Persistence.BusinessEntity", b =>
                 {
                     b.Property<Guid>("Id")
@@ -151,8 +208,24 @@ namespace RentalBooking.Infrastructure.Persistence.Migrations
 
                     b.ToTable("working_hours", null, t =>
                         {
-                            t.HasCheckConstraint("ck_working_hours_interval", "(\"OpensAt\" IS NULL AND \"ClosesAt\" IS NULL) OR (\"OpensAt\" IS NOT NULL AND \"ClosesAt\" IS NOT NULL AND \"OpensAt\" < \"ClosesAt\")");
+                            t.HasCheckConstraint("ck_working_hours_interval", "(\"OpensAt\" IS NULL AND \"ClosesAt\" IS NULL) OR (\"OpensAt\" IS NOT NULL AND \"ClosesAt\" IS NOT NULL AND (\"OpensAt\" < \"ClosesAt\" OR (\"ClosesAt\" = TIME '00:00:00' AND \"OpensAt\" > TIME '00:00:00')))");
                         });
+                });
+
+            modelBuilder.Entity("RentalBooking.Infrastructure.Persistence.BookingEntity", b =>
+                {
+                    b.HasOne("RentalBooking.Infrastructure.Persistence.UserEntity", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("RentalBooking.Infrastructure.Persistence.RoomEntity", null)
+                        .WithMany()
+                        .HasForeignKey("BusinessId", "RoomId")
+                        .HasPrincipalKey("BusinessId", "Id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("RentalBooking.Infrastructure.Persistence.BusinessMembershipEntity", b =>
